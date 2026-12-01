@@ -5,3 +5,4 @@
 __pycache__/
 # 1.5 GB of downloaded shards: re-downloadable, never committed
 Data/
+.pytest_cache/
