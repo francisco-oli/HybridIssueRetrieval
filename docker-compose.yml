@@ -1,0 +1,28 @@
+services:
+  db:
+    # pgvector is a compiled C extension; this image ships it built for PG16.
+    # Pinned so a rebuild next month gives the same server and extension.
+    image: pgvector/pgvector:0.8.7-pg16
+    environment:
+      # Compose fills ${...} from .env; the image wants POSTGRES_* names.
+      POSTGRES_USER: ${PGUSER}
+      POSTGRES_PASSWORD: ${PGPASSWORD}
+      POSTGRES_DB: ${PGDATABASE}
+    ports:
+      # 127.0.0.1 only: Docker's port publishing bypasses ufw on Linux.
+      - "127.0.0.1:${PGPORT}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Docker's default 64 MB /dev/shm breaks parallel index builds (HNSW, GIN).
+    shm_size: 1g
+    healthcheck:
+      # -h 127.0.0.1: during first-boot init Postgres listens on a Unix socket
+      # only, so a TCP check can't report "healthy" before init has finished.
+      # $$ = a literal $, expanded by the container's shell, not by Compose.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
