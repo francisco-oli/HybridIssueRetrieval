@@ -196,11 +196,18 @@ candidate depth · chunking (below) · a traceback query set.
   unchanged, so unit tests and latency judge it.
 - **Latency budget:** hybrid p95 ≤ 300 ms over the dev queries, and ≤ 1 s for a real
   10k-char traceback paste through `search()`.
-- **Query text** `search_text(paste)`: the paste's Python exception lines (the eval's line
-  shape), distinct, in order of first appearance, keeping the last 3, each cut to 1,000
-  characters, joined by newlines. With none, it uses the last 2,000 characters. Keyword
-  search and vector search both use it. Stack frames are ignored, since their value is
-  unmeasured. For every eval query it returns the query unchanged.
+- **Query text** `search_text(paste)` (option B, the user's call): input of at most 1,800
+  characters is searched exactly as typed, as in v1. That is less than 512 tokens: the
+  tokenizer gives about 1,950 chars of prose or about 1,860 of traceback per 512 tokens.
+  So a short description keeps the context around an error line. Longer input is reduced
+  to its Python exception lines (the eval's line shape): distinct, in order of first
+  appearance, keeping the last 3, each cut to 1,000 characters, joined by newlines. With
+  none, it uses the last 1,800 characters. Keyword search and vector search both use it.
+  For every eval query (all are 694 chars or shorter) it returns the query unchanged.
+  Rejected: reducing every input (option A), which drops "M1 Mac", "worked on 4.29" and
+  similar context from a short description that has an error on its own line; and cutting
+  out only the stack frames, which needs more code for a gain nothing here measures.
+  Retrieval quality for descriptions and mixed inputs is unmeasured.
 - **Keyword normalization:** `search_issues` gets a fifth parameter, `kw_norm integer`,
   passed to `ts_rank_cd` as its normalization bitmask. It is swept on dev over 0, 1, 2, 4,
   8 and 16. The value with the best hybrid MRR@10 becomes the default if it passes the keep

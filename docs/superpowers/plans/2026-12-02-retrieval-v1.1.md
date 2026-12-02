@@ -165,7 +165,7 @@ Expected: `reproduced`. If not, stop and report: the data or the index changed s
 - Produces in `engine/errors.py`:
   - `ERROR_LINE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception): \S.{8,})$", re.MULTILINE)`. This is the Python twin of the Postgres pattern in `scripts/build_eval_set.py`; leave that file's pattern alone.
   - `error_lines(text: str, max_lines: int = 3, max_chars: int = 1000) -> list[str]`: group 1 of each match, stripped. Duplicates are dropped (first appearance wins), only the last `max_lines` are kept, and each is cut to its first `max_chars` characters.
-  - `search_text(text: str) -> str`: `"\n".join(error_lines(text))`, or `text[-2000:].strip()` when there are none.
+  - `search_text(text: str) -> str`: `text` unchanged when it has at most `FIT_CHARS = 1800` characters. Otherwise `"\n".join(error_lines(text))`, or `text[-1800:].strip()` when there are none. (Amended after Task 3 to option B, the user's call: short input keeps its description.)
 - `search()` in `engine/search.py` passes `search_text(query)` to both `search_issues` and `embed_query`. Its signature is unchanged.
 - `scripts/search.py` prints `{len(hits)} hits in {seconds:.2f}s` to stderr. `seconds` times the `search()` call only.
 

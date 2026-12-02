@@ -30,7 +30,7 @@ def test_search_text_long_paste():
 
 def test_search_text_without_error_keeps_tail():
     text = search_text("a" * 5000 + "\nSegmentation fault (core dumped)\n")
-    assert text.endswith("Segmentation fault (core dumped)") and len(text) <= 2000
+    assert text.endswith("Segmentation fault (core dumped)") and len(text) <= 1800
 
 def test_eval_queries_unchanged():
     root = Path(__file__).resolve().parents[1] / "eval"
@@ -38,3 +38,8 @@ def test_eval_queries_unchanged():
         for line in (root / name).read_text().splitlines():
             q = json.loads(line)["query"]
             assert search_text(q) == q
+
+def test_short_input_searched_as_typed():
+    text = ("I'm fine-tuning BERT on an M1 Mac. After upgrading transformers to 4.30 training crashes with:\n\n"
+            "RuntimeError: MPS backend out of memory (MPS allocated: 18.00 GB)\n\nIt worked fine on 4.29.")
+    assert search_text(text) == text

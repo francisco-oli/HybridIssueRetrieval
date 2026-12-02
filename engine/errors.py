@@ -11,6 +11,13 @@ def error_lines(text: str, max_lines: int = 3, max_chars: int = 1000) -> list[st
     return [line[:max_chars] for line in distinct[-max_lines:]]
 
 
+# About what bge-small reads whole (512 tokens): its tokenizer gives ~1,950 chars of prose, ~1,860 of traceback.
+# shortcut: characters stand in for tokens, so unusually dense text can run slightly past 512; count tokens if that shows up.
+FIT_CHARS = 1800
+
+
 def search_text(text: str) -> str:
-    """What a paste is searched by: its exception lines, or else its tail, where errors usually are."""
-    return "\n".join(error_lines(text)) or text[-2000:].strip()
+    """What a query is searched by: as typed if the model reads it whole; else its exception lines, or its tail."""
+    if len(text) <= FIT_CHARS:  # nothing gets cut off, so keep any description around the error, as v1 did
+        return text
+    return "\n".join(error_lines(text)) or text[-FIT_CHARS:].strip()
