@@ -31,6 +31,7 @@ def main():
     parser.add_argument("--set", default="dev", choices=SETS, help="dev for experiments; test only for final reports")
     parser.add_argument("--name", required=True, help="run name; the file is eval/runs/{set}-{name}.json")
     parser.add_argument("--against", help="an earlier run on the same set to compare with, per query")
+    parser.add_argument("--kw-norm", type=int, help="ts_rank_cd normalization flags (default: the SQL default)")
     args = parser.parse_args()
     queries = [json.loads(line) for line in SETS[args.set].read_text().splitlines()]
     # Load the baseline first, so a typo in --against fails before a minute of searching.
@@ -41,11 +42,11 @@ def main():
         if missing:  # mid re-embed, a run would silently score a half-built index
             sys.exit(f"{missing} issues have no embedding; run scripts.embed_issues first")
         embed_query("warm up")  # load the model now, so the first query's latency doesn't include it
-        results = {mode: evaluate(conn, queries, mode, K) for mode in MODES}
+        results = {mode: evaluate(conn, queries, mode, K, args.kw_norm) for mode in MODES}
     RUNS.mkdir(exist_ok=True)
     (RUNS / f"{args.set}-{args.name}.json").write_text(json.dumps(
         {"name": args.name, "set": args.set, "created": date.today().isoformat(), "model": MODEL_NAME,
-         "k": K, "n_queries": len(queries), "results": results}, indent=1) + "\n")
+         "k": K, "kw_norm": args.kw_norm, "n_queries": len(queries), "results": results}, indent=1) + "\n")
 
     print(f"{args.set} set, {len(queries)} queries\n")
     print(f"| mode | recall@{K} [95% CI] | mrr@{K} [95% CI] | p50 ms | p95 ms |\n|---|---|---|---|---|")

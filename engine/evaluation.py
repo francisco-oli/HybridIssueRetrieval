@@ -79,12 +79,12 @@ def paired_delta(base: list[dict], new: list[dict], metric: str) -> tuple[float,
     return mean(diffs), bootstrap_ci(diffs)
 
 
-def evaluate(conn, queries: list[dict], mode: str, k: int = 10) -> dict:
+def evaluate(conn, queries: list[dict], mode: str, k: int = 10, kw_norm: int | None = None) -> dict:
     """Run every query through search(): mean recall@k and mrr@k with bootstrap intervals, latency, per-query scores."""
     per_query, seconds = [], []
     for q in queries:
         start = time.perf_counter()
-        ranked = [hit.issue_id for hit in search(conn, q["query"], k, mode)]
+        ranked = [hit.issue_id for hit in search(conn, q["query"], k, mode, kw_norm)]
         seconds.append(time.perf_counter() - start)
         per_query.append({"qid": q["qid"], "recall": recall_at_k(ranked, q["relevant"], k),
                           "rr": mrr_at_k(ranked, q["relevant"], k)})

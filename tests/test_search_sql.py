@@ -3,7 +3,8 @@ import time
 import psycopg, pytest
 from tests.helpers import add_issue, unit, vec_literal
 
-SQL = "SELECT issue_id, score, kw_rank, vec_rank FROM search_issues(%s, %s::vector, %s, %s)"
+# kw_norm 0: these tests pin v1 ranking and fusion; test_kw_norm_counters_long_documents covers normalization.
+SQL = "SELECT issue_id, score, kw_rank, vec_rank FROM search_issues(%s, %s::vector, %s, %s, 0)"
 V3 = [0.0] * 384; V3[0] = V3[2] = 2 ** -0.5
 
 @pytest.fixture
@@ -55,3 +56,15 @@ def test_long_pasted_trace_stays_fast(conn):
     start = time.monotonic()
     assert ids(conn, trace, "keyword") and len(trace) > 10_000
     assert time.monotonic() - start < 2
+
+SQL5 = "SELECT issue_id FROM search_issues(%s, %s::vector, 10, 'keyword', %s)"
+
+def test_kw_norm_counters_long_documents(conn):
+    add_issue(conn, 1, "Training fails", body="tokenizer crash memory error. " * 5 + "lorem ipsum dolor sit amet " * 60)
+    add_issue(conn, 2, "tokenizer crash", body="memory error on load")
+    ranked = lambda n: [r[0] for r in conn.execute(SQL5, ("tokenizer crash memory", vec_literal(unit(0)), n))]
+    assert ranked(0) == [1, 2]
+    assert ranked(2) == [2, 1]
+
+def test_one_search_issues_function(db):
+    assert db.execute("SELECT count(*) FROM pg_proc WHERE proname = 'search_issues'").fetchone()[0] == 1

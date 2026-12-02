@@ -8,7 +8,12 @@
 -- Try it in VS Code (keyword mode doesn't use the vector, so a vector of zeros is fine):
 --   SELECT * FROM search_issues('cuda out of memory', array_fill(0, ARRAY[384])::vector, 5, 'keyword');
 
-CREATE OR REPLACE FUNCTION search_issues(q text, q_vec vector(384), k integer DEFAULT 10, mode text DEFAULT 'hybrid')
+
+DROP FUNCTION IF EXISTS search_issues(q text, q_vec vector(384), k integer, mode text);
+
+-- kw_norm is ts_rank_cd's normalization flags. 4 (divide by the mean distance between matches) won the dev sweep
+-- over 0, 1, 2, 4, 8, 16: hybrid MRR@10 0.487 -> 0.612. See eval/runs/dev-kwnorm-*.json.
+CREATE OR REPLACE FUNCTION search_issues(q text, q_vec vector(384), k integer DEFAULT 10, mode text DEFAULT 'hybrid', kw_norm integer DEFAULT 4)
 RETURNS TABLE (issue_id bigint, score double precision, kw_rank bigint, vec_rank bigint)
 LANGUAGE plpgsql
 SET hnsw.ef_search = 100   -- an HNSW scan returns at most ef_search rows (default 40); we need 50
@@ -28,7 +33,7 @@ BEGIN
     ),
     kw AS (
         -- Keyword list: the 50 best text matches, ranked 1, 2, 3, … (ties broken by issue_id).
-        SELECT i.issue_id, row_number() OVER (ORDER BY ts_rank_cd(i.search_tsv, t.tsq) DESC, i.issue_id) AS rnk
+        SELECT i.issue_id, row_number() OVER (ORDER BY ts_rank_cd(i.search_tsv, t.tsq, kw_norm) DESC, i.issue_id) AS rnk
         FROM issues i, terms t
         WHERE i.search_tsv @@ t.tsq
         ORDER BY rnk
