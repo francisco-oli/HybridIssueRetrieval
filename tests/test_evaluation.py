@@ -1,6 +1,6 @@
 import pytest
 from engine.embed import embed_missing
-from engine.evaluation import build_queries, evaluate, mask_error_line, mrr_at_k, recall_at_k
+from engine.evaluation import build_queries, dev_queries, evaluate, mask_error_line, mrr_at_k, recall_at_k
 from tests.helpers import add_issue
 
 @pytest.mark.parametrize("line, expected", [
@@ -42,3 +42,18 @@ def test_evaluate_keyword_mode(conn):
     queries = [{"qid": 1, "query": "tokenizer crash", "relevant": [1]},
                {"qid": 2, "query": "zzzqqq", "relevant": [2]}]
     assert evaluate(conn, queries, mode="keyword") == {"recall@10": 0.5, "mrr@10": 0.5, "n": 2}
+
+ROWS = [(1, "KeyError: 'a' while indexing the dataframe"), (2, "KeyError: 'b' while indexing the dataframe"),
+        (3, "TypeError: unsupported operand type(s) for +"), (4, "ValueError: shapes do not match in the matmul")]
+FROZEN = {"qid": 1, "query": "TypeError: unsupported operand type(s) for +", "relevant": [3]}
+
+def test_dev_queries_are_the_unsampled_groups():
+    assert dev_queries(ROWS, [FROZEN]) == [
+        {"qid": 1, "query": "KeyError: '' while indexing the dataframe", "relevant": [1, 2]},
+        {"qid": 2, "query": "ValueError: shapes do not match in the matmul", "relevant": [4]}]
+
+@pytest.mark.parametrize("stale", [{**FROZEN, "relevant": [3, 99]},
+                                   {**FROZEN, "query": "OSError: a group that no longer exists"}])
+def test_dev_queries_reject_a_stale_frozen_set(stale):
+    with pytest.raises(ValueError):
+        dev_queries(ROWS, [stale])

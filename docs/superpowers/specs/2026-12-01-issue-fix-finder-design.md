@@ -137,10 +137,92 @@ Seed 42. Metrics: Recall@10 and MRR@10 for keyword, vector and hybrid.
 *Known limitation:* the query text appears in the target issue, which favours keyword
 search. A harder set (LLM-paraphrased queries, API duplicate links) comes in a later stage.
 
+## Retrieval v1.1 (scoped 2026-12-02)
+
+**Why.** Show a retrieval pipeline built the way a production team would build one. Every
+change starts from a measured v1 failure, is tuned on data the final numbers never see, and
+ships only if its gain is bigger than the noise. Retrieval holds most of the project's
+decisions and most of its possible gains, so this stage has no time limit (the user's call).
+
+**v1 failures it targets** (frozen set, n=200; hybrid recall@10 0.564, MRR@10 0.417):
+1. Keyword ranking favours long issues: `ts_rank_cd` runs without normalization. The median
+   body of the keyword #1 hit is 6,648 chars, against 2,746 for right answers.
+2. Documents are cut at 512 tokens. Vector search finds the answer in the top 10 for 61% of
+   pairs whose error line is inside that window, and for 31% when it is past it.
+3. In a pasted trace longer than 512 tokens, the final exception line is never embedded.
+4. A real 10k-char traceback paste takes 2.4–5.2 s, almost all of it in the keyword ranking,
+   and every mode pays that cost. One-line queries take about 90 ms at p95.
+5. At n=200, recall@10 has error bars of about ±0.07, which hides small changes.
+
+**Self-retrieval is accepted, not fixed** (the user's call). The query text appears in the
+target issue, which mirrors the product's main use: a user pastes the error line a library
+threw. A harder query set stays a later-stage item.
+
+**Goals:**
+- a dev/test split;
+- error bars on every number, and paired comparisons between runs;
+- latency reported with every run;
+- fixes for failures 1–4, each run as its own measured experiment.
+
+**Non-goals:** a bigger embedding model (bge-base and bge-large are also capped at 512
+tokens and slower on CPU) · fine-tuning · a reranker · tuning the RRF constant or the
+candidate depth · chunking (below) · a traceback query set.
+
+**Anti-goals:** keeping a change whose gain is within the noise · editing
+`eval/queries.jsonl` · using a test-set result to make a decision.
+
+**Approaches considered**
+
+| Decision | Chosen | Rejected, and why |
+|---|---|---|
+| Eval (the user's call) | **Dev/test split.** Dev = the 251 eligible groups the frozen set did not sample. Test = the frozen 200. | Tune and report on the same 200: tuning on the reported set inflates its numbers. Merge everything into 451: error bars a third narrower, but nothing held out. |
+| Truncation, *Claude's call* | **Error-first passage:** title, then the issue's exception lines, then the body. | Chunk the body into several vectors per issue: needs a new table, new SQL and several vectors per issue. The eval defines relevance by the error line, so it cannot show what chunking would add beyond error-first. Revisit when a description-style query set exists. |
+
+**Decisions**
+- **Dev set** `eval/dev.jsonl`: every eligible group (same rules as the frozen set) whose
+  masked line is not in `eval/queries.jsonl`, sorted by masked line, with qids 1..n. Today
+  that is 251 groups. The build aborts if any frozen query no longer matches its group exactly.
+- **Test-set discipline:** the test set is run twice, for the v1 baseline (which must
+  reproduce `eval/results.json` exactly) and for the final v1.1. Every run is committed
+  under `eval/runs/`, so anyone can count how often the test set was looked at.
+  *Claude's call:* this is stricter than "run test when a change is kept", because a test
+  result seen mid-stage can steer the next experiment.
+- **Error bars:** 95% percentile bootstrap over queries, 10,000 resamples, seed 0. Paired
+  comparisons resample the per-query differences between two runs on the same set.
+- **Keep rule** (hybrid mode, dev set, against the current champion run): keep a change when
+  recall@10 or MRR@10 has a paired-difference CI entirely above 0, neither metric's CI is
+  entirely below 0, and hybrid p95 latency is ≤ 300 ms. Otherwise revert it, and commit the
+  run anyway as the record. The query extractor is the exception: it leaves every eval query
+  unchanged, so unit tests and latency judge it.
+- **Latency budget:** hybrid p95 ≤ 300 ms over the dev queries, and ≤ 1 s for a real
+  10k-char traceback paste through `search()`.
+- **Query text** `search_text(paste)`: the paste's Python exception lines (the eval's line
+  shape), distinct, in order of first appearance, keeping the last 3, each cut to 1,000
+  characters, joined by newlines. With none, it uses the last 2,000 characters. Keyword
+  search and vector search both use it. Stack frames are ignored, since their value is
+  unmeasured. For every eval query it returns the query unchanged.
+- **Keyword normalization:** `search_issues` gets a fifth parameter, `kw_norm integer`,
+  passed to `ts_rank_cd` as its normalization bitmask. It is swept on dev over 0, 1, 2, 4,
+  8 and 16. The value with the best hybrid MRR@10 becomes the default if it passes the keep
+  rule. It is not re-swept after the passage change (*Claude's call*: one interaction left
+  unmeasured, noted in the results).
+- **Error-first passage:** `issue_text(title, body)` = title, then the body's exception
+  lines (same extractor), then the body. The text changes for the 829 issues that have an
+  exception line. It needs a full re-embed (about 12 min), with the v1 vectors kept in a
+  backup table until the keep decision.
+
+**Order:** eval tooling and baselines → query extractor → keyword normalization →
+error-first passage → final test-set report.
+
+**Results** (filled in at the end of the stage): one row per experiment, with the dev
+deltas and their CIs, p95 latency and kept/reverted, plus the final test-set numbers against v1.
+
 ## Roadmap (one implementation plan per stage)
 
 1. **Retrieval engine v1** on the snapshot slice: clean `issues`, embeddings, hybrid search
    function, CLI, frozen eval and baseline numbers.
+1.1. **Retrieval v1.1** (section above): a dev/test eval with error bars and latency, a query
+   extractor, keyword normalization, error-first passages.
 2. **RAG answers:** `issue_comments` (snapshot events + API comments), SQL that finds the
    comment that resolved an issue (e.g. last maintainer comment before close), prompt with
    cited threads, LLM generation, checks that citations are valid, LLM-as-judge for grounding.

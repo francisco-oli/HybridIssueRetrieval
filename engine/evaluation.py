@@ -24,14 +24,29 @@ def mask_error_line(line: str) -> str:
     return " ".join(line.split())
 
 
-def build_queries(rows: list[tuple[int, str]], n: int = 200, seed: int = 42) -> list[dict]:
+def _eligible_groups(rows: list[tuple[int, str]]) -> list[tuple[str, list[int]]]:
     groups = defaultdict(list)
     for issue_id, line in rows:
         groups[mask_error_line(line)].append(issue_id)
-    kept = sorted((masked, ids) for masked, ids in groups.items()
+    return sorted((masked, ids) for masked, ids in groups.items()
                   if len(masked) >= MIN_LEN and len(ids) <= MAX_GROUP)
+
+
+def build_queries(rows: list[tuple[int, str]], n: int = 200, seed: int = 42) -> list[dict]:
+    kept = _eligible_groups(rows)
     sample = random.Random(seed).sample(kept, min(n, len(kept)))
     return [{"qid": i, "query": masked, "relevant": sorted(ids)} for i, (masked, ids) in enumerate(sample, start=1)]
+
+
+def dev_queries(rows: list[tuple[int, str]], frozen: list[dict]) -> list[dict]:
+    """The eligible groups the frozen (test) set did not sample: tuning data the reported numbers never see."""
+    groups = {masked: sorted(ids) for masked, ids in _eligible_groups(rows)}
+    for q in frozen:
+        if groups.get(q["query"]) != q["relevant"]:  # the corpus changed, so the frozen set no longer means what it did
+            raise ValueError(f"frozen query {q['qid']} no longer matches its group: {q['query']!r}")
+    taken = {q["query"] for q in frozen}
+    rest = [(masked, ids) for masked, ids in groups.items() if masked not in taken]
+    return [{"qid": i, "query": masked, "relevant": ids} for i, (masked, ids) in enumerate(rest, start=1)]
 
 
 def recall_at_k(ranked: list[int], relevant: list[int], k: int = 10) -> float:
