@@ -7,6 +7,7 @@ Run from the project folder, with the database up:
 """
 import argparse
 import sys
+import time
 
 import psycopg
 
@@ -21,8 +22,12 @@ def main():
     args = parser.parse_args()
     query = sys.stdin.read() if args.query == "-" else args.query
     with psycopg.connect() as conn:
-        for rank, hit in enumerate(search(conn, query, args.k, args.mode), start=1):
-            print(f"{rank}. [{hit.state}] {hit.repo}#{hit.number} {hit.title}  {hit.url}")
+        start = time.perf_counter()
+        hits = search(conn, query, args.k, args.mode)
+        seconds = time.perf_counter() - start
+    for rank, hit in enumerate(hits, start=1):
+        print(f"{rank}. [{hit.state}] {hit.repo}#{hit.number} {hit.title}  {hit.url}")
+    print(f"{len(hits)} hits in {seconds:.2f}s", file=sys.stderr)
 
 
 if __name__ == "__main__":
