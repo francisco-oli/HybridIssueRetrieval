@@ -1,3 +1,5 @@
+import time
+
 import psycopg, pytest
 from tests.helpers import add_issue, unit, vec_literal
 
@@ -43,3 +45,13 @@ def test_k_limits_results(three):
 def test_invalid_mode_raises(three):
     with pytest.raises(psycopg.errors.RaiseException):
         ids(three, "x", "fuzzy")
+
+def test_long_pasted_trace_stays_fast(conn):
+    # Cost grows with trace length x matching issues, so a 2-issue corpus can't show it (final review, finding 1).
+    frame = '  File "/usr/lib/python3.10/site-packages/torch/nn/modules/module.py", line 1130, in _call_impl\n    return forward_call(*input, **kwargs)\n'
+    for i in range(1, 301):
+        add_issue(conn, i, f"training crash {i}", body=frame * 40)
+    trace = "Traceback (most recent call last):\n" + frame * 80 + "RuntimeError: CUDA out of memory"
+    start = time.monotonic()
+    assert ids(conn, trace, "keyword") and len(trace) > 10_000
+    assert time.monotonic() - start < 2

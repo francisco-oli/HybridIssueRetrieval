@@ -21,8 +21,10 @@ BEGIN
 
     RETURN QUERY
     WITH terms AS (
-        -- OR of the query's words: a pasted error rarely has ALL its words in one issue.
-        SELECT replace(plainto_tsquery('english', q)::text, '&', '|')::tsquery AS tsq
+        -- OR of the query's DISTINCT words: a pasted error rarely has ALL its words in one issue, and a
+        -- traceback repeats the same words in every frame (1,700 terms instead of 270 made ts_rank_cd take 80s).
+        SELECT coalesce(string_agg(DISTINCT t, ' | '), '')::tsquery AS tsq
+        FROM unnest(string_to_array(plainto_tsquery('english', q)::text, ' & ')) AS t
     ),
     kw AS (
         -- Keyword list: the 50 best text matches, ranked 1, 2, 3, … (ties broken by issue_id).
