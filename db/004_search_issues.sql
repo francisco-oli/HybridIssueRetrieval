@@ -43,11 +43,8 @@ BEGIN
               ORDER BY e.embedding <=> q_vec
               LIMIT 50) c
     )
-    -- TODO(human): replace the next line with the fusion. Combine kw and vec into rows of
-    --   (issue_id, score, kw_rank, vec_rank), best score first, at most k rows.
-    --   mode decides which lists vote: 'keyword' -> only kw, 'vector' -> only vec, 'hybrid' -> both.
 
-    SELECT 
+    SELECT
     COALESCE(kw.issue_id, vec.issue_id)::bigint AS issue_id,
 
     (
