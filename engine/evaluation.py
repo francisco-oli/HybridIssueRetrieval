@@ -2,6 +2,9 @@
 import random
 import re
 from collections import defaultdict
+from statistics import mean
+
+from engine.search import search
 
 MIN_LEN = 25    # shorter masked lines ("KeyError: ''") say too little to search with
 MAX_GROUP = 20  # lines shared by more issues are too generic to have a "right" answer
@@ -38,3 +41,11 @@ def recall_at_k(ranked: list[int], relevant: list[int], k: int = 10) -> float:
 def mrr_at_k(ranked: list[int], relevant: list[int], k: int = 10) -> float:
     relevant = set(relevant)
     return next((1 / rank for rank, doc in enumerate(ranked[:k], start=1) if doc in relevant), 0.0)
+
+
+def evaluate(conn, queries: list[dict], mode: str, k: int = 10) -> dict:
+    """Run every query through search() and average recall@k and mrr@k."""
+    ranked = [[hit.issue_id for hit in search(conn, q["query"], k, mode)] for q in queries]
+    return {f"recall@{k}": mean(recall_at_k(r, q["relevant"], k) for r, q in zip(ranked, queries)),
+            f"mrr@{k}": mean(mrr_at_k(r, q["relevant"], k) for r, q in zip(ranked, queries)),
+            "n": len(queries)}

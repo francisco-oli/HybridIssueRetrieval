@@ -1,5 +1,7 @@
 import pytest
-from engine.evaluation import build_queries, mask_error_line, mrr_at_k, recall_at_k
+from engine.embed import embed_missing
+from engine.evaluation import build_queries, evaluate, mask_error_line, mrr_at_k, recall_at_k
+from tests.helpers import add_issue
 
 @pytest.mark.parametrize("line, expected", [
     ("RuntimeError: CUDA out of memory. Tried to allocate 2.00 GiB (GPU 0; 15.78 GiB total capacity)",
@@ -32,3 +34,11 @@ def test_recall_and_mrr():
     assert mrr_at_k([5, 1, 9], [1, 2]) == 0.5
     assert mrr_at_k([5, 9], [1]) == 0.0
     assert recall_at_k([5, 1], [1], k=1) == 0.0
+
+def test_evaluate_keyword_mode(conn):
+    add_issue(conn, 1, "tokenizer crash on load")
+    add_issue(conn, 2, "memory leak in dataloader")
+    embed_missing(conn)
+    queries = [{"qid": 1, "query": "tokenizer crash", "relevant": [1]},
+               {"qid": 2, "query": "zzzqqq", "relevant": [2]}]
+    assert evaluate(conn, queries, mode="keyword") == {"recall@10": 0.5, "mrr@10": 0.5, "n": 2}
