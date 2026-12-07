@@ -137,10 +137,157 @@ Seed 42. Metrics: Recall@10 and MRR@10 for keyword, vector and hybrid.
 *Known limitation:* the query text appears in the target issue, which favours keyword
 search. A harder set (LLM-paraphrased queries, API duplicate links) comes in a later stage.
 
+## Retrieval v1.1 (scoped 2026-12-02)
+
+**Why.** Show a retrieval pipeline built the way a production team would build one. Every
+change starts from a measured v1 failure, is tuned on data the final numbers never see, and
+ships only if its gain is bigger than the noise. Retrieval holds most of the project's
+decisions and most of its possible gains, so this stage has no time limit (the user's call).
+
+**v1 failures it targets** (frozen set, n=200; hybrid recall@10 0.564, MRR@10 0.417):
+1. Keyword ranking favours long issues: `ts_rank_cd` runs without normalization. The median
+   body of the keyword #1 hit is 6,648 chars, against 2,746 for right answers.
+2. Documents are cut at 512 tokens. Vector search finds the answer in the top 10 for 61% of
+   pairs whose error line is inside that window, and for 31% when it is past it.
+3. In a pasted trace longer than 512 tokens, the final exception line is never embedded.
+4. A real 10k-char traceback paste takes 2.4–5.2 s, almost all of it in the keyword ranking,
+   and every mode pays that cost. One-line queries take about 90 ms at p95.
+5. At n=200, recall@10 has error bars of about ±0.07, which hides small changes.
+
+**Self-retrieval is accepted, not fixed** (the user's call). The query text appears in the
+target issue, which mirrors the product's main use: a user pastes the error line a library
+threw. A harder query set stays a later-stage item.
+
+**Goals:**
+- a dev/test split;
+- error bars on every number, and paired comparisons between runs;
+- latency reported with every run;
+- fixes for failures 1–4, each run as its own measured experiment.
+
+**Non-goals:** a bigger embedding model (bge-base and bge-large are also capped at 512
+tokens and slower on CPU) · fine-tuning · a reranker · tuning the RRF constant or the
+candidate depth · chunking (below) · a traceback query set.
+
+**Anti-goals:** keeping a change whose gain is within the noise · editing
+`eval/queries.jsonl` · using a test-set result to make a decision.
+
+**Approaches considered**
+
+| Decision | Chosen | Rejected, and why |
+|---|---|---|
+| Eval (the user's call) | **Dev/test split.** Dev = the 251 eligible groups the frozen set did not sample. Test = the frozen 200. | Tune and report on the same 200: tuning on the reported set inflates its numbers. Merge everything into 451: error bars a third narrower, but nothing held out. |
+| Truncation, *Claude's call* | **Error-first passage:** title, then the issue's exception lines, then the body. | Chunk the body into several vectors per issue: needs a new table, new SQL and several vectors per issue. The eval defines relevance by the error line, so it cannot show what chunking would add beyond error-first. Revisit when a description-style query set exists. |
+
+**Decisions**
+- **Dev set** `eval/dev.jsonl`: every eligible group (same rules as the frozen set) whose
+  masked line is not in `eval/queries.jsonl`, sorted by masked line, with qids 1..n. Today
+  that is 251 groups. The build aborts if any frozen query no longer matches its group exactly.
+- **Test-set discipline:** the test set is run twice, for the v1 baseline (which must
+  reproduce `eval/results.json` exactly) and for the final v1.1. Every run is committed
+  under `eval/runs/`, so anyone can count how often the test set was looked at.
+  *Claude's call:* this is stricter than "run test when a change is kept", because a test
+  result seen mid-stage can steer the next experiment.
+- **Error bars:** 95% percentile bootstrap over queries, 10,000 resamples, seed 0. Paired
+  comparisons resample the per-query differences between two runs on the same set.
+- **Keep rule** (hybrid mode, dev set, against the current champion run): keep a change when
+  recall@10 or MRR@10 has a paired-difference CI entirely above 0, neither metric's CI is
+  entirely below 0, and hybrid p95 latency is ≤ 300 ms. Otherwise revert it, and commit the
+  run anyway as the record. The query extractor is the exception: it leaves every eval query
+  unchanged, so unit tests and latency judge it.
+- **Latency budget:** hybrid p95 ≤ 300 ms over the dev queries, and ≤ 1 s for a real
+  10k-char traceback paste through `search()`.
+- **Query text** `search_text(paste)` (option B, the user's call): input of at most 1,800
+  characters is searched exactly as typed, as in v1. That is less than 512 tokens: the
+  tokenizer gives about 1,950 chars of prose or about 1,860 of traceback per 512 tokens.
+  So a short description keeps the context around an error line. Longer input is reduced
+  to its Python exception lines (the eval's line shape): distinct, in order of first
+  appearance, keeping the last 3, each cut to 1,000 characters, joined by newlines. With
+  none, it uses the last 1,800 characters. Keyword search and vector search both use it.
+  For every eval query (all are 694 chars or shorter) it returns the query unchanged.
+  Rejected: reducing every input (option A), which drops "M1 Mac", "worked on 4.29" and
+  similar context from a short description that has an error on its own line; and cutting
+  out only the stack frames, which needs more code for a gain nothing here measures.
+  Retrieval quality for descriptions and mixed inputs is unmeasured.
+- **Keyword normalization:** `search_issues` gets a fifth parameter, `kw_norm integer`,
+  passed to `ts_rank_cd` as its normalization bitmask. It is swept on dev over 0, 1, 2, 4,
+  8 and 16. The value with the best hybrid MRR@10 becomes the default if it passes the keep
+  rule. It is not re-swept after the passage change (*Claude's call*: one interaction left
+  unmeasured, noted in the results).
+- **Error-first passage:** `issue_text(title, body)` = title, then the body's exception
+  lines (same extractor), then the body. The text changes for the 829 issues that have an
+  exception line. It needs a full re-embed (about 12 min), with the v1 vectors kept in a
+  backup table until the keep decision.
+
+**Order:** eval tooling and baselines → query extractor → keyword normalization →
+error-first passage → final test-set report.
+
+**Results** (2026-12-07; run files in `eval/runs/`).
+
+Experiments, dev set (251 queries), hybrid mode, paired Δ against the champion at the time:
+
+| experiment | against | ΔRecall@10 [95% CI] | ΔMRR@10 [95% CI] | hybrid p95 | decision |
+|---|---|---|---|---|---|
+| query extractor | v1 | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 107 ms | kept (judged by unit tests and latency) |
+| kw_norm 0 | v1 | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 118 ms | wiring check |
+| kw_norm 1 | v1 | +0.006 [−0.012, 0.024] | +0.024 [0.006, 0.044] | 107 ms | swept |
+| kw_norm 2 | v1 | −0.076 [−0.122, −0.033] | −0.163 [−0.212, −0.114] | 122 ms | swept |
+| **kw_norm 4** | v1 | **+0.141 [0.098, 0.186]** | **+0.125 [0.096, 0.157]** | 128 ms | **kept, now the default** |
+| kw_norm 8 | v1 | −0.029 [−0.069, 0.011] | −0.107 [−0.148, −0.066] | 137 ms | swept |
+| kw_norm 16 | v1 | −0.010 [−0.028, 0.007] | +0.019 [0.001, 0.038] | 129 ms | swept |
+| **error-first passages** | kwnorm-4 | **+0.162 [0.119, 0.205]** | **+0.198 [0.155, 0.241]** | 136 ms | **kept** |
+| keyword word cap (50 rarest) | errfirst | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 127 ms | kept (judged by paste latency; changes no eval query) |
+
+Final test set (the frozen 200 queries, second and last run), v1.1 against v1:
+
+| mode | Recall@10 v1 → v1.1 | Δ [95% CI] | MRR@10 v1 → v1.1 | Δ [95% CI] |
+|---|---|---|---|---|
+| keyword | 0.399 → 0.769 | +0.369 [0.305, 0.436] | 0.170 → 0.409 | +0.239 [0.199, 0.281] |
+| vector | 0.505 → 0.907 | +0.402 [0.337, 0.466] | 0.389 → 0.756 | +0.367 [0.314, 0.423] |
+| **hybrid** | **0.564 → 0.928** | +0.364 [0.300, 0.428] | **0.417 → 0.767** | +0.349 [0.295, 0.406] |
+
+Hybrid p95 on the test set: 95 ms → 90 ms. A real 10k-char traceback paste: 4.7 s in v1 → 0.2 s
+after the query extractor. The final review found that this did not hold in general: keyword cost
+grows with the number of distinct query words (about 100 words ≈ 1 s on 4,469 issues), and the
+extractor caps characters, not words. So the keyword query now keeps only the query's 50 rarest
+words (`query_terms`, with per-word issue counts precomputed in the `lexeme_stats` materialized
+view). 50 is the most distinct words any eval query has, so no eval query changes: dev run
+`wordcap` against `errfirst` gives Δ 0.000 in every mode, hybrid p95 127 ms. Real tracebacks
+from the corpus through `search()` (40 per row, one warm run), before → after the cap:
+
+| paste | median | p95 | max | over 1 s |
+|---|---|---|---|---|
+| 1,000–1,800 chars, searched as typed (option B, as in v1) | 0.91 → 0.38 s | 1.41 → 0.47 s | 1.65 → 0.55 s | 13 → 0 of 40 |
+| over 1,800 chars, cut to 10k | 0.05 → 0.06 s | 1.22 → 0.33 s | 2.39 → 0.62 s | 4 → 0 of 40 |
+
+Rarity is a blunt signal: a line number such as `12` counts as rare though it means nothing.
+It only decides which words go when a query has more than 50.
+
+What the numbers do and don't show:
+- **Why it works.** `kw_norm` 4 is a proximity flag, not a length flag: it divides by the mean
+  distance between matches, so issues that hold the error line intact win. It shrinks the length
+  bias only partly (median body of the keyword #1 hit 7,642 → 4,556 chars, right answers 2,391).
+  Error-first passages help long issues (vector recall 0.527 → 0.908 when a relevant issue is
+  over 1,800 chars) and also short ones the model already read whole (0.793 → 0.975). That second
+  gain is emphasis, not truncation: the error line now leads the passage.
+- **Eval bias.** Both kept changes reward an issue that contains the query's exact line, which
+  is how this eval defines a right answer (self-retrieval, accepted above, not fixed). Real pastes will likely
+  gain less. Description-style and mixed queries are unmeasured, and the error-first emphasis
+  could hurt them.
+- **Ceiling.** Test hybrid recall@10 is 0.928, so this eval has little room left to tell future
+  changes apart. The next retrieval change needs a harder eval first (leave-one-out tracebacks,
+  descriptions).
+- **Hybrid vs vector.** In v1, hybrid beat vector alone on recall (test +0.059 [0.021, 0.098]).
+  In v1.1 the paired difference is no longer significant: test recall +0.021 [−0.006, 0.051],
+  MRR +0.010 [−0.036, 0.055]; dev is the same. On this eval the keyword half no longer adds a
+  measurable gain over vector alone. Fusion was a non-goal for this stage.
+- **Unmeasured interaction:** `kw_norm` was not re-swept after the passage change.
+
 ## Roadmap (one implementation plan per stage)
 
 1. **Retrieval engine v1** on the snapshot slice: clean `issues`, embeddings, hybrid search
    function, CLI, frozen eval and baseline numbers.
+1.1. **Retrieval v1.1** (section above): a dev/test eval with error bars and latency, a query
+   extractor, keyword normalization, error-first passages.
 2. **RAG answers:** `issue_comments` (snapshot events + API comments), SQL that finds the
    comment that resolved an issue (e.g. last maintainer comment before close), prompt with
    cited threads, LLM generation, checks that citations are valid, LLM-as-judge for grounding.

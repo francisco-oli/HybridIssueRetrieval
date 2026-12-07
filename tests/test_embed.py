@@ -27,3 +27,7 @@ def test_embed_missing_is_incremental(conn):
     assert embed_missing(conn) == 2
     assert embed_missing(conn) == 0
     assert conn.execute("SELECT count(*) FROM issue_embeddings WHERE model = %s", (MODEL_NAME,)).fetchone()[0] == 2
+
+def test_issue_text_puts_error_lines_first():
+    body = "intro\nValueError: bad thing happened here\nmore"
+    assert issue_text("T", body) == f"T\n\nValueError: bad thing happened here\n\n{body}"

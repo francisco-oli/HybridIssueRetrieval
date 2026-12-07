@@ -14,10 +14,12 @@ def vec_literal(v):
     return "[" + ",".join(map(str, v)) + "]"
 
 
-def add_issue(conn, issue_id, title, body="", embedding=None, repo="pytorch/pytorch", state="closed"):
+def add_issue(conn, issue_id, title, body="", embedding=None, repo="pytorch/pytorch", state="closed", refresh=True):
     conn.execute("INSERT INTO issues (issue_id, repo, number, title, body, state, created_at, updated_at, source) "
                  "VALUES (%s, %s, %s, %s, %s, %s, now(), now(), 'stack')",
                  (issue_id, repo, issue_id, title, body, state))
     if embedding is not None:
         conn.execute("INSERT INTO issue_embeddings (issue_id, model, embedding) VALUES (%s, 'test', %s::vector)",
                      (issue_id, vec_literal(embedding)))
+    if refresh:  # keyword search reads per-word counts from this view; db/transform_issues.sql refreshes it in production
+        conn.execute("REFRESH MATERIALIZED VIEW lexeme_stats")

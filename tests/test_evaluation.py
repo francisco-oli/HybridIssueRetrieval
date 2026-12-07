@@ -1,6 +1,6 @@
 import pytest
 from engine.embed import embed_missing
-from engine.evaluation import build_queries, evaluate, mask_error_line, mrr_at_k, recall_at_k
+from engine.evaluation import build_queries, dev_queries, evaluate, mask_error_line, mrr_at_k, recall_at_k
 from tests.helpers import add_issue
 
 @pytest.mark.parametrize("line, expected", [
@@ -41,4 +41,48 @@ def test_evaluate_keyword_mode(conn):
     embed_missing(conn)
     queries = [{"qid": 1, "query": "tokenizer crash", "relevant": [1]},
                {"qid": 2, "query": "zzzqqq", "relevant": [2]}]
-    assert evaluate(conn, queries, mode="keyword") == {"recall@10": 0.5, "mrr@10": 0.5, "n": 2}
+    r = evaluate(conn, queries, mode="keyword")
+    assert (r["recall@10"], r["mrr@10"], r["n"]) == (0.5, 0.5, 2)
+    assert r["per_query"] == [{"qid": 1, "recall": 1.0, "rr": 1.0}, {"qid": 2, "recall": 0.0, "rr": 0.0}]
+    assert r["recall@10_ci"] == [0.0, 1.0] and set(r["latency_ms"]) == {"p50", "p95"}
+
+ROWS = [(1, "KeyError: 'a' while indexing the dataframe"), (2, "KeyError: 'b' while indexing the dataframe"),
+        (3, "TypeError: unsupported operand type(s) for +"), (4, "ValueError: shapes do not match in the matmul")]
+FROZEN = {"qid": 1, "query": "TypeError: unsupported operand type(s) for +", "relevant": [3]}
+
+def test_dev_queries_are_the_unsampled_groups():
+    assert dev_queries(ROWS, [FROZEN]) == [
+        {"qid": 1, "query": "KeyError: '' while indexing the dataframe", "relevant": [1, 2]},
+        {"qid": 2, "query": "ValueError: shapes do not match in the matmul", "relevant": [4]}]
+
+@pytest.mark.parametrize("stale", [{**FROZEN, "relevant": [3, 99]},
+                                   {**FROZEN, "query": "OSError: a group that no longer exists"}])
+def test_dev_queries_reject_a_stale_frozen_set(stale):
+    with pytest.raises(ValueError):
+        dev_queries(ROWS, [stale])
+
+import os, subprocess, sys
+from pathlib import Path
+from engine.evaluation import bootstrap_ci, paired_delta
+
+def test_bootstrap_ci():
+    assert bootstrap_ci([1.0] * 10) == (1.0, 1.0)
+    lo, hi = bootstrap_ci([0.0, 1.0] * 50)
+    assert lo < 0.5 < hi and hi - lo < 0.25
+    assert bootstrap_ci([0.0, 1.0] * 50) == (lo, hi)
+
+def test_paired_delta_matches_by_qid():
+    base = [{"qid": 1, "rr": 0.5}, {"qid": 2, "rr": 0.0}]
+    new = [{"qid": 2, "rr": 1.0}, {"qid": 1, "rr": 0.5}]
+    assert paired_delta(base, new, "rr") == (0.5, (0.0, 1.0))
+
+def test_paired_delta_rejects_different_query_sets():
+    with pytest.raises(ValueError):
+        paired_delta([{"qid": 1, "rr": 0.0}], [{"qid": 2, "rr": 0.0}], "rr")
+
+def test_eval_refuses_missing_embeddings(conn):
+    add_issue(conn, 1, "tokenizer crash")
+    out = subprocess.run([sys.executable, "-m", "scripts.eval_retrieval", "--name", "guard"], capture_output=True,
+                         text=True, env={**os.environ, "PGDATABASE": "issues_test"})
+    assert out.returncode != 0 and "have no embedding" in out.stderr
+    assert not Path("eval/runs/dev-guard.json").exists()

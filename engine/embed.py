@@ -6,6 +6,8 @@ import numpy as np
 from fastembed import TextEmbedding
 from pgvector.psycopg import register_vector
 
+from engine.errors import error_lines
+
 MODEL_NAME = "BAAI/bge-small-en-v1.5"
 DIM = 384
 # bge models expect this prefix on search queries (never on the documents being searched).
@@ -19,7 +21,9 @@ def _model() -> TextEmbedding:
 
 
 def issue_text(title: str, body: str) -> str:
-    return f"{title}\n\n{body}"
+    # The model reads only the first 512 tokens, so the body's exception lines go up front, before it cuts off.
+    lines = "\n".join(error_lines(body))
+    return f"{title}\n\n{lines}\n\n{body}" if lines else f"{title}\n\n{body}"
 
 
 def embed_passages(texts: list[str]) -> np.ndarray:

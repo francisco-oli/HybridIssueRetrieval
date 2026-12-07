@@ -1,8 +1,11 @@
 """Frozen retrieval eval: error lines from closed issues become queries; issues sharing a line are its answers."""
 import random
 import re
+import time
 from collections import defaultdict
 from statistics import mean
+
+import numpy as np
 
 from engine.search import search
 
@@ -24,14 +27,29 @@ def mask_error_line(line: str) -> str:
     return " ".join(line.split())
 
 
-def build_queries(rows: list[tuple[int, str]], n: int = 200, seed: int = 42) -> list[dict]:
+def _eligible_groups(rows: list[tuple[int, str]]) -> list[tuple[str, list[int]]]:
     groups = defaultdict(list)
     for issue_id, line in rows:
         groups[mask_error_line(line)].append(issue_id)
-    kept = sorted((masked, ids) for masked, ids in groups.items()
+    return sorted((masked, ids) for masked, ids in groups.items()
                   if len(masked) >= MIN_LEN and len(ids) <= MAX_GROUP)
+
+
+def build_queries(rows: list[tuple[int, str]], n: int = 200, seed: int = 42) -> list[dict]:
+    kept = _eligible_groups(rows)
     sample = random.Random(seed).sample(kept, min(n, len(kept)))
     return [{"qid": i, "query": masked, "relevant": sorted(ids)} for i, (masked, ids) in enumerate(sample, start=1)]
+
+
+def dev_queries(rows: list[tuple[int, str]], frozen: list[dict]) -> list[dict]:
+    """The eligible groups the frozen (test) set did not sample: tuning data the reported numbers never see."""
+    groups = {masked: sorted(ids) for masked, ids in _eligible_groups(rows)}
+    for q in frozen:
+        if groups.get(q["query"]) != q["relevant"]:  # the corpus changed, so the frozen set no longer means what it did
+            raise ValueError(f"frozen query {q['qid']} no longer matches its group: {q['query']!r}")
+    taken = {q["query"] for q in frozen}
+    rest = [(masked, ids) for masked, ids in groups.items() if masked not in taken]
+    return [{"qid": i, "query": masked, "relevant": ids} for i, (masked, ids) in enumerate(rest, start=1)]
 
 
 def recall_at_k(ranked: list[int], relevant: list[int], k: int = 10) -> float:
@@ -43,9 +61,35 @@ def mrr_at_k(ranked: list[int], relevant: list[int], k: int = 10) -> float:
     return next((1 / rank for rank, doc in enumerate(ranked[:k], start=1) if doc in relevant), 0.0)
 
 
-def evaluate(conn, queries: list[dict], mode: str, k: int = 10) -> dict:
-    """Run every query through search() and average recall@k and mrr@k."""
-    ranked = [[hit.issue_id for hit in search(conn, q["query"], k, mode)] for q in queries]
-    return {f"recall@{k}": mean(recall_at_k(r, q["relevant"], k) for r, q in zip(ranked, queries)),
-            f"mrr@{k}": mean(mrr_at_k(r, q["relevant"], k) for r, q in zip(ranked, queries)),
-            "n": len(queries)}
+def bootstrap_ci(values: list[float], n_boot: int = 10_000, seed: int = 0) -> tuple[float, float]:
+    """95% percentile bootstrap interval of the mean: resample the queries, see how much the mean moves."""
+    v = np.asarray(values, dtype=float)
+    idx = np.random.default_rng(seed).integers(0, len(v), size=(n_boot, len(v)))
+    lo, hi = np.percentile(v[idx].mean(axis=1), [2.5, 97.5])
+    return float(lo), float(hi)
+
+
+def paired_delta(base: list[dict], new: list[dict], metric: str) -> tuple[float, tuple[float, float]]:
+    """Mean per-query change of `metric` between two runs on the same queries, with its bootstrap interval."""
+    before = {q["qid"]: q[metric] for q in base}
+    after = {q["qid"]: q[metric] for q in new}
+    if before.keys() != after.keys():
+        raise ValueError("the two runs cover different queries; compare runs on the same eval set")
+    diffs = [after[qid] - before[qid] for qid in sorted(before)]
+    return mean(diffs), bootstrap_ci(diffs)
+
+
+def evaluate(conn, queries: list[dict], mode: str, k: int = 10, kw_norm: int | None = None) -> dict:
+    """Run every query through search(): mean recall@k and mrr@k with bootstrap intervals, latency, per-query scores."""
+    per_query, seconds = [], []
+    for q in queries:
+        start = time.perf_counter()
+        ranked = [hit.issue_id for hit in search(conn, q["query"], k, mode, kw_norm)]
+        seconds.append(time.perf_counter() - start)
+        per_query.append({"qid": q["qid"], "recall": recall_at_k(ranked, q["relevant"], k),
+                          "rr": mrr_at_k(ranked, q["relevant"], k)})
+    recalls, rrs = [p["recall"] for p in per_query], [p["rr"] for p in per_query]
+    p50, p95 = np.percentile(np.array(seconds) * 1000, [50, 95])
+    return {f"recall@{k}": mean(recalls), f"recall@{k}_ci": list(bootstrap_ci(recalls)),
+            f"mrr@{k}": mean(rrs), f"mrr@{k}_ci": list(bootstrap_ci(rrs)),
+            "n": len(queries), "latency_ms": {"p50": float(p50), "p95": float(p95)}, "per_query": per_query}
