@@ -245,9 +245,20 @@ Final test set (the frozen 200 queries, second and last run), v1.1 against v1:
 | **hybrid** | **0.564 → 0.928** | +0.364 [0.300, 0.428] | **0.417 → 0.767** | +0.349 [0.295, 0.406] |
 
 Hybrid p95 on the test set: 95 ms → 90 ms. A real 10k-char traceback paste: 4.7 s in v1 → 0.2 s
-after the query extractor. A recheck on five other real 10k pastes from the corpus: 0.02–0.06 s
-for the three with exception lines; 0.7–0.8 s for the two with none, which fall back to their
-last 1,800 chars (within the 1 s budget).
+after the query extractor. **The 1 s paste budget is not met in general.** Real tracebacks from
+the corpus through `search()` (40 per row, one warm run):
+
+| paste | median | p95 | max | over 1 s |
+|---|---|---|---|---|
+| 1,000–1,800 chars, searched as typed (option B, as in v1) | 0.91 s | 1.41 s | 1.65 s | 13 of 40 |
+| over 1,800 chars, cut to 10k | 0.05 s | 1.22 s | 2.39 s | 4 of 40 |
+
+The cost is the keyword ranking, which grows with the number of distinct query words (about 100
+words ≈ 1 s on 4,469 issues), and vector mode pays it too. The extractor caps characters, not
+words: a long paste reduced to its exception lines is fast, but a short traceback searched as
+typed, or a long one with no exception line (its last 1,800 chars), is not. Open for the user:
+cap the distinct words in the keyword query, or search keyword by exception lines whenever an
+input has any.
 
 What the numbers do and don't show:
 - **Why it works.** `kw_norm` 4 is a proximity flag, not a length flag: it divides by the mean
@@ -257,7 +268,7 @@ What the numbers do and don't show:
   over 1,800 chars) and also short ones the model already read whole (0.793 → 0.975). That second
   gain is emphasis, not truncation: the error line now leads the passage.
 - **Eval bias.** Both kept changes reward an issue that contains the query's exact line, which
-  is how this eval defines a right answer (self-retrieval, failure 4). Real pastes will likely
+  is how this eval defines a right answer (self-retrieval, accepted above, not fixed). Real pastes will likely
   gain less. Description-style and mixed queries are unmeasured, and the error-first emphasis
   could hurt them.
 - **Ceiling.** Test hybrid recall@10 is 0.928, so this eval has little room left to tell future

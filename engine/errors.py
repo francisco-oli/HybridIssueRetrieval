@@ -2,7 +2,8 @@
 import re
 
 # Python twin of the Postgres pattern in scripts/build_eval_set.py: "SomeError: <at least 9 more characters>".
-ERROR_LINE = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception): \S.{8,})$", re.MULTILINE)
+# [^\S\n] is whitespace except newline: a bare \s let each match start re-scan every later blank line (quadratic).
+ERROR_LINE = re.compile(r"^[^\S\n]*([A-Za-z_][A-Za-z0-9_.]*(?:Error|Exception): \S.{8,})$", re.MULTILINE)
 
 
 def error_lines(text: str, max_lines: int = 3, max_chars: int = 1000) -> list[str]:

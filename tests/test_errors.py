@@ -1,3 +1,4 @@
+import time
 import json
 from pathlib import Path
 from engine.errors import error_lines, search_text
@@ -43,3 +44,8 @@ def test_short_input_searched_as_typed():
     text = ("I'm fine-tuning BERT on an M1 Mac. After upgrading transformers to 4.30 training crashes with:\n\n"
             "RuntimeError: MPS backend out of memory (MPS allocated: 18.00 GB)\n\nIt worked fine on 4.29.")
     assert search_text(text) == text
+
+def test_blank_line_runs_stay_fast():
+    start = time.perf_counter()
+    assert error_lines("\n" * 20_000) == []
+    assert time.perf_counter() - start < 0.5  # was 2.5 s: the regex rescanned every later blank line
