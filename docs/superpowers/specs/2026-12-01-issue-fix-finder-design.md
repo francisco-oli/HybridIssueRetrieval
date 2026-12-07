@@ -235,6 +235,7 @@ Experiments, dev set (251 queries), hybrid mode, paired Δ against the champion 
 | kw_norm 8 | v1 | −0.029 [−0.069, 0.011] | −0.107 [−0.148, −0.066] | 137 ms | swept |
 | kw_norm 16 | v1 | −0.010 [−0.028, 0.007] | +0.019 [0.001, 0.038] | 129 ms | swept |
 | **error-first passages** | kwnorm-4 | **+0.162 [0.119, 0.205]** | **+0.198 [0.155, 0.241]** | 136 ms | **kept** |
+| keyword word cap (50 rarest) | errfirst | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 127 ms | kept (judged by paste latency; changes no eval query) |
 
 Final test set (the frozen 200 queries, second and last run), v1.1 against v1:
 
@@ -245,20 +246,21 @@ Final test set (the frozen 200 queries, second and last run), v1.1 against v1:
 | **hybrid** | **0.564 → 0.928** | +0.364 [0.300, 0.428] | **0.417 → 0.767** | +0.349 [0.295, 0.406] |
 
 Hybrid p95 on the test set: 95 ms → 90 ms. A real 10k-char traceback paste: 4.7 s in v1 → 0.2 s
-after the query extractor. **The 1 s paste budget is not met in general.** Real tracebacks from
-the corpus through `search()` (40 per row, one warm run):
+after the query extractor. The final review found that this did not hold in general: keyword cost
+grows with the number of distinct query words (about 100 words ≈ 1 s on 4,469 issues), and the
+extractor caps characters, not words. So the keyword query now keeps only the query's 50 rarest
+words (`query_terms`, with per-word issue counts precomputed in the `lexeme_stats` materialized
+view). 50 is the most distinct words any eval query has, so no eval query changes: dev run
+`wordcap` against `errfirst` gives Δ 0.000 in every mode, hybrid p95 127 ms. Real tracebacks
+from the corpus through `search()` (40 per row, one warm run), before → after the cap:
 
 | paste | median | p95 | max | over 1 s |
 |---|---|---|---|---|
-| 1,000–1,800 chars, searched as typed (option B, as in v1) | 0.91 s | 1.41 s | 1.65 s | 13 of 40 |
-| over 1,800 chars, cut to 10k | 0.05 s | 1.22 s | 2.39 s | 4 of 40 |
+| 1,000–1,800 chars, searched as typed (option B, as in v1) | 0.91 → 0.38 s | 1.41 → 0.47 s | 1.65 → 0.55 s | 13 → 0 of 40 |
+| over 1,800 chars, cut to 10k | 0.05 → 0.06 s | 1.22 → 0.33 s | 2.39 → 0.62 s | 4 → 0 of 40 |
 
-The cost is the keyword ranking, which grows with the number of distinct query words (about 100
-words ≈ 1 s on 4,469 issues), and vector mode pays it too. The extractor caps characters, not
-words: a long paste reduced to its exception lines is fast, but a short traceback searched as
-typed, or a long one with no exception line (its last 1,800 chars), is not. Open for the user:
-cap the distinct words in the keyword query, or search keyword by exception lines whenever an
-input has any.
+Rarity is a blunt signal: a line number such as `12` counts as rare though it means nothing.
+It only decides which words go when a query has more than 50.
 
 What the numbers do and don't show:
 - **Why it works.** `kw_norm` 4 is a proximity flag, not a length flag: it divides by the mean

@@ -57,3 +57,6 @@ ON CONFLICT (issue_id) DO UPDATE SET              -- already in the table? updat
     state = EXCLUDED.state, created_at = EXCLUDED.created_at, closed_at = EXCLUDED.closed_at,
     updated_at = EXCLUDED.updated_at, comment_count = EXCLUDED.comment_count
 WHERE issues.source = 'stack';                    -- …but never overwrite rows that came from the GitHub API
+
+-- Keyword search keeps a query's rarest words, so the per-word issue counts must follow the issues.
+REFRESH MATERIALIZED VIEW lexeme_stats;
