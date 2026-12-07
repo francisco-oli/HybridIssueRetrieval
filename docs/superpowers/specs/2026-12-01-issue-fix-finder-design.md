@@ -221,8 +221,53 @@ candidate depth · chunking (below) · a traceback query set.
 **Order:** eval tooling and baselines → query extractor → keyword normalization →
 error-first passage → final test-set report.
 
-**Results** (filled in at the end of the stage): one row per experiment, with the dev
-deltas and their CIs, p95 latency and kept/reverted, plus the final test-set numbers against v1.
+**Results** (2026-12-07; run files in `eval/runs/`).
+
+Experiments, dev set (251 queries), hybrid mode, paired Δ against the champion at the time:
+
+| experiment | against | ΔRecall@10 [95% CI] | ΔMRR@10 [95% CI] | hybrid p95 | decision |
+|---|---|---|---|---|---|
+| query extractor | v1 | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 107 ms | kept (judged by unit tests and latency) |
+| kw_norm 0 | v1 | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 118 ms | wiring check |
+| kw_norm 1 | v1 | +0.006 [−0.012, 0.024] | +0.024 [0.006, 0.044] | 107 ms | swept |
+| kw_norm 2 | v1 | −0.076 [−0.122, −0.033] | −0.163 [−0.212, −0.114] | 122 ms | swept |
+| **kw_norm 4** | v1 | **+0.141 [0.098, 0.186]** | **+0.125 [0.096, 0.157]** | 128 ms | **kept, now the default** |
+| kw_norm 8 | v1 | −0.029 [−0.069, 0.011] | −0.107 [−0.148, −0.066] | 137 ms | swept |
+| kw_norm 16 | v1 | −0.010 [−0.028, 0.007] | +0.019 [0.001, 0.038] | 129 ms | swept |
+| **error-first passages** | kwnorm-4 | **+0.162 [0.119, 0.205]** | **+0.198 [0.155, 0.241]** | 136 ms | **kept** |
+
+Final test set (the frozen 200 queries, second and last run), v1.1 against v1:
+
+| mode | Recall@10 v1 → v1.1 | Δ [95% CI] | MRR@10 v1 → v1.1 | Δ [95% CI] |
+|---|---|---|---|---|
+| keyword | 0.399 → 0.769 | +0.369 [0.305, 0.436] | 0.170 → 0.409 | +0.239 [0.199, 0.281] |
+| vector | 0.505 → 0.907 | +0.402 [0.337, 0.466] | 0.389 → 0.756 | +0.367 [0.314, 0.423] |
+| **hybrid** | **0.564 → 0.928** | +0.364 [0.300, 0.428] | **0.417 → 0.767** | +0.349 [0.295, 0.406] |
+
+Hybrid p95 on the test set: 95 ms → 90 ms. A real 10k-char traceback paste: 4.7 s in v1 → 0.2 s
+after the query extractor. A recheck on five other real 10k pastes from the corpus: 0.02–0.06 s
+for the three with exception lines; 0.7–0.8 s for the two with none, which fall back to their
+last 1,800 chars (within the 1 s budget).
+
+What the numbers do and don't show:
+- **Why it works.** `kw_norm` 4 is a proximity flag, not a length flag: it divides by the mean
+  distance between matches, so issues that hold the error line intact win. It shrinks the length
+  bias only partly (median body of the keyword #1 hit 7,642 → 4,556 chars, right answers 2,391).
+  Error-first passages help long issues (vector recall 0.527 → 0.908 when a relevant issue is
+  over 1,800 chars) and also short ones the model already read whole (0.793 → 0.975). That second
+  gain is emphasis, not truncation: the error line now leads the passage.
+- **Eval bias.** Both kept changes reward an issue that contains the query's exact line, which
+  is how this eval defines a right answer (self-retrieval, failure 4). Real pastes will likely
+  gain less. Description-style and mixed queries are unmeasured, and the error-first emphasis
+  could hurt them.
+- **Ceiling.** Test hybrid recall@10 is 0.928, so this eval has little room left to tell future
+  changes apart. The next retrieval change needs a harder eval first (leave-one-out tracebacks,
+  descriptions).
+- **Hybrid vs vector.** In v1, hybrid beat vector alone on recall (test +0.059 [0.021, 0.098]).
+  In v1.1 the paired difference is no longer significant: test recall +0.021 [−0.006, 0.051],
+  MRR +0.010 [−0.036, 0.055]; dev is the same. On this eval the keyword half no longer adds a
+  measurable gain over vector alone. Fusion was a non-goal for this stage.
+- **Unmeasured interaction:** `kw_norm` was not re-swept after the passage change.
 
 ## Roadmap (one implementation plan per stage)
 
