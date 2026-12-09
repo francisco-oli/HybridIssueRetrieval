@@ -7,15 +7,41 @@ from statistics import mean
 
 import numpy as np
 
+from engine.errors import ERROR_LINE
 from engine.search import search
 
 MIN_LEN = 25    # shorter masked lines ("KeyError: ''") say too little to search with
 MAX_GROUP = 20  # lines shared by more issues are too generic to have a "right" answer
+MIN_DESCRIPTION = 200  # shorter prose ("It crashes:") says too little to search with
 
 _QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 _HAS_SLASH = re.compile(r"\S*[/\\]\S*")
 _HEX = re.compile(r"0x[0-9a-fA-F]+")
 _NUMBER = re.compile(r"\b\d+(?:\.\d+)?\b")
+_HEADER = "Traceback (most recent call last):"
+_FENCE = re.compile(r"```.*?(?:```|\Z)", re.S)  # an unclosed fence runs to the end of the body
+
+
+def _block_end(body: str, start: int) -> int | None:
+    """End of the first exception line after the traceback header at `start`, or None if the paste stops first."""
+    m = ERROR_LINE.search(body, start + len(_HEADER))  # not a DOTALL regex: ERROR_LINE's .{8,} would cross lines
+    return m.end() if m else None
+
+
+def traceback_query(body: str) -> str | None:
+    """A's traceback as pasted: its first header through the exception line that ends it (a chain stops at link one)."""
+    start = body.find(_HEADER)
+    end = _block_end(body, start) if start != -1 else None
+    return body[start:end].strip() if end else None
+
+
+def description_query(body: str) -> str | None:
+    """A's prose: the body without code fences, tracebacks and exception lines; None if too little is left."""
+    text = _FENCE.sub("\n", body)
+    while (start := text.find(_HEADER)) != -1:
+        text = text[:start] + "\n" + text[_block_end(text, start) or len(text):]
+    text = " ".join(ERROR_LINE.sub("", text).split())
+    return text if len(text) >= MIN_DESCRIPTION else None
 
 
 def mask_error_line(line: str) -> str:

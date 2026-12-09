@@ -282,12 +282,99 @@ What the numbers do and don't show:
   measurable gain over vector alone. Fusion was a non-goal for this stage.
 - **Unmeasured interaction:** `kw_norm` was not re-swept after the passage change.
 
+## Eval: query styles (scoped 2026-12-09)
+
+**Why.** Before anything more is built on retrieval (answers, then the product), measure how it
+does on what users actually paste. Every eval query today is one masked error line. Users also
+paste a whole traceback, or describe the problem in words, and both are unmeasured (v1.1
+Results, "Eval bias"). This stage measures them. It changes no retrieval code.
+
+**Where the queries come from: two issues, same error.** Some corpus issues share their error
+line with another issue: these are the eval's groups. Issue A's own text becomes the query, once
+per style. The other closed issues in A's group are the right answers, and A is removed from the
+results before scoring. A was written by someone other than the authors of the answers, so a
+match is not self-retrieval. Recon (2026-12-09): 57 groups have an issue A plus at least one
+other closed issue, and 25 of those groups are in the test set. They hold 147 candidate
+traceback queries and 149 description queries.
+
+**Goals:**
+- recall@10 and MRR@10 for each style and mode (keyword, vector, hybrid), with 95% CIs and latency;
+- each style's paired difference from the `line` style on the same source issues;
+- a held-out split that follows the existing dev/test split.
+
+**Non-goals:** improving retrieval for any style · LLM-written queries · queries taken from issues
+outside the 30 repos · a "whole body" style · changing the keep rule (it is still judged on
+`eval/dev.jsonl`).
+
+**Anti-goals:** scoring a query whose own issue can be returned · tuning on `styles-test.jsonl` ·
+comparing these numbers with `dev.jsonl` numbers as if they measured the same thing (the queries
+are unmasked, A is excluded, and A is removed from the answers).
+
+**Approaches considered**
+
+| Decision | Chosen | Rejected, and why |
+|---|---|---|
+| Query source (the user's call) | **Two issues, same error** (leave-one-out inside the 30 repos). The text is real, and every style comes from the same issues with the same answers, so the styles compare directly. | LLM-written descriptions of today's 451 groups: about 8× more groups, but synthetic. The LLM may reuse the issue's own words, the LLM choice would have to be made now, and it can't produce an honest traceback. Revisit if a style needs tuning. Issues from other repos as query text: out, because the product covers ML repos only. Duplicate links: 55 "duplicate of #N" comments exist, and none of their targets is in the corpus. |
+| Excluding A, *Claude's call* | **A filter in Python:** fetch k+1 results, drop A, keep k. | An `exclude` parameter on `search_issues`. It is exact, because A would also stop taking a candidate slot inside RRF, but that inaccuracy is far below these error bars. |
+| Error bars, *Claude's call* | **Resample groups.** | Resample queries: queries from one group share their answers and rise and fall together, so this would fake precision. |
+
+**Decisions**
+- **Groups and answers.** The groups are the entries of `eval/dev.jsonl` and `eval/queries.jsonl`.
+  An entry's key is its masked line, and its answers are its `relevant` list. A source issue A is
+  any corpus issue, open or closed, whose first error line masks to a group's key. "First error
+  line" uses the same Postgres pattern as `scripts/build_eval_set.py`. A's answers are the
+  group's `relevant` minus A. If nothing is left, A is skipped. The build aborts if an entry's
+  `relevant` no longer equals the closed issues whose first error line masks to its key, because
+  that means the corpus changed. This is the same check `dev_queries` makes.
+- **Split.** A group's queries go to `eval/styles-dev.jsonl` if its key is in `dev.jsonl`, and to
+  `eval/styles-test.jsonl` if its key is in `queries.jsonl`.
+- **Styles.** Each style is built from A's opening post and kept as A wrote it, without masking:
+  A really is a different user from the answers' authors.
+  - `line`: A's first error line, the one that put A in the group.
+  - `traceback`: from A's first `Traceback (most recent call last):` through the first exception
+    line after it (`engine.errors.ERROR_LINE`). There is none when either is missing.
+    *Claude's call:* a chained traceback is cut at its first link, though real chained pastes are longer.
+  - `description`: the body with fenced code blocks, traceback blocks (as defined for `traceback`)
+    and exception lines removed, and whitespace collapsed. It is kept only if at least 200
+    characters remain. Error text mentioned inside a sentence stays, as a user might type it.
+- **Queries go through `search()`** as a user's paste does, so `search_text` cuts a query over
+  1,800 characters down to its exception lines.
+- **File format:** one JSON object per line, `{"qid", "group", "style", "source", "query", "relevant"}`.
+  `group` is the masked line and `source` is A's `issue_id`. qids run 1..n in the order (group, source, style).
+- **Build.** `scripts/build_eval_set.py --styles` writes both files. Like `queries.jsonl`,
+  `styles-test.jsonl` is frozen once committed, and the script refuses to overwrite it.
+- **Scoring.** `evaluate()` drops a query's `source` from its results before scoring: it fetches
+  k+1, drops the source, and keeps k. Sets without `source` behave as before, so `dev.jsonl`
+  must reproduce `dev-wordcap` exactly.
+- **Report**, for each style and mode:
+  - recall@10 and MRR@10, as the mean over groups of each group's mean, each with a 95% bootstrap
+    CI over groups (10,000 resamples, seed 0);
+  - p50 and p95 latency, reported but not gated;
+  - each style's paired difference from `line`. Every A has a `line` query, so the difference is
+    taken per source issue, averaged per group, and bootstrapped over groups.
+
+  Runs are written to `eval/runs/styles-dev-{name}.json` and `eval/runs/styles-test-{name}.json`.
+- **Test-set discipline.** `styles-test.jsonl` is run once in this stage, as the v1.1 baseline for
+  these styles. Its next run is the final report of a later retrieval stage.
+- **Learn-by-doing.** This stage has no core SQL, so there is no `TODO(human)`. *Claude's call.*
+
+**Order:** extractors → builder and the two files → scoring and report → dev run and write-up →
+one test run. Results are added to this section, as in v1.1.
+
+**Limits known in advance:**
+- About 32 dev groups and 25 test groups give CIs of roughly ±0.15. That is enough to show a large
+  gap between styles, and too coarse to judge small tuning changes.
+- A right answer is still an issue with the same error line. A description query that finds an
+  issue with the same symptoms but a different error line counts as a miss.
+
 ## Roadmap (one implementation plan per stage)
 
 1. **Retrieval engine v1** on the snapshot slice: clean `issues`, embeddings, hybrid search
    function, CLI, frozen eval and baseline numbers.
 1.1. **Retrieval v1.1** (section above): a dev/test eval with error bars and latency, a query
    extractor, keyword normalization, error-first passages.
+1.2. **Eval: query styles** (section above): traceback and description queries from issues
+   that share an error, scored with the source issue excluded.
 2. **RAG answers:** `issue_comments` (snapshot events + API comments), SQL that finds the
    comment that resolved an issue (e.g. last maintainer comment before close), prompt with
    cited threads, LLM generation, checks that citations are valid, LLM-as-judge for grounding.

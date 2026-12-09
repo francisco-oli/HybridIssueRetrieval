@@ -1,6 +1,7 @@
 import pytest
 from engine.embed import embed_missing
-from engine.evaluation import build_queries, dev_queries, evaluate, mask_error_line, mrr_at_k, recall_at_k
+from engine.evaluation import (build_queries, description_query, dev_queries, evaluate, mask_error_line, mrr_at_k,
+                               recall_at_k, traceback_query)
 from tests.helpers import add_issue
 
 @pytest.mark.parametrize("line, expected", [
@@ -86,3 +87,35 @@ def test_eval_refuses_missing_embeddings(conn):
                          text=True, env={**os.environ, "PGDATABASE": "issues_test"})
     assert out.returncode != 0 and "have no embedding" in out.stderr
     assert not Path("eval/runs/dev-guard.json").exists()
+
+TB = ('Traceback (most recent call last):\n  File "train.py", line 3, in <module>\n    main()\n'
+      "RuntimeError: CUDA out of memory. Tried to allocate 2.00 GiB\n")
+PROSE = "When I resume training from a checkpoint on two GPUs the job dies after the first epoch. " * 3
+
+def test_traceback_query():
+    assert traceback_query(f"I ran it.\n{TB}\nAny idea?") == TB.strip()
+
+def test_traceback_query_cut_at_first_link():
+    chained = TB + "\nDuring handling of the above exception, another exception occurred:\n\n" + TB.replace("Runtime", "Value")
+    assert traceback_query(chained) == TB.strip()
+
+def test_traceback_query_crlf():
+    assert traceback_query(TB.replace("\n", "\r\n")).endswith("2.00 GiB")
+
+def test_truncated_traceback():
+    body = PROSE + '\nTraceback (most recent call last):\n  File "secret_frame.py", line 9'
+    assert traceback_query(body) is None
+    assert "secret_frame" not in description_query(body)
+
+def test_description_query_removes_code_tracebacks_and_error_lines():
+    body = f"{PROSE}\n```\nimport torch\n```\n{TB}\nValueError: shapes do not match at all\nThanks!"
+    d = description_query(body)
+    assert d.startswith("When I resume") and d.endswith("Thanks!")
+    assert "import torch" not in d and "Traceback" not in d and "Error:" not in d
+    assert "RuntimeError: CUDA" in description_query(PROSE + "Sometimes RuntimeError: CUDA out of memory shows up.")
+
+def test_description_unclosed_fence():
+    assert "import torch" not in description_query(PROSE + "\n```python\nimport torch\nmodel.cuda()")
+
+def test_description_query_short_is_none():
+    assert description_query("It crashes:\n" + TB) is None
