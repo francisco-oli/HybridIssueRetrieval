@@ -91,20 +91,21 @@ def test_eval_refuses_missing_embeddings(conn):
 TB = ('Traceback (most recent call last):\n  File "train.py", line 3, in <module>\n    main()\n'
       "RuntimeError: CUDA out of memory. Tried to allocate 2.00 GiB\n")
 PROSE = "When I resume training from a checkpoint on two GPUs the job dies after the first epoch. " * 3
+TB_GROUP = mask_error_line(TB.splitlines()[-1])  # the group a query from TB belongs to
 
 def test_traceback_query():
-    assert traceback_query(f"I ran it.\n{TB}\nAny idea?") == TB.strip()
+    assert traceback_query(f"I ran it.\n{TB}\nAny idea?", TB_GROUP) == TB.strip()
 
 def test_traceback_query_cut_at_first_link():
     chained = TB + "\nDuring handling of the above exception, another exception occurred:\n\n" + TB.replace("Runtime", "Value")
-    assert traceback_query(chained) == TB.strip()
+    assert traceback_query(chained, TB_GROUP) == TB.strip()
 
 def test_traceback_query_crlf():
-    assert traceback_query(TB.replace("\n", "\r\n")).endswith("2.00 GiB")
+    assert traceback_query(TB.replace("\n", "\r\n"), TB_GROUP).endswith("2.00 GiB")
 
 def test_truncated_traceback():
     body = PROSE + '\nTraceback (most recent call last):\n  File "secret_frame.py", line 9'
-    assert traceback_query(body) is None
+    assert traceback_query(body, TB_GROUP) is None
     assert "secret_frame" not in description_query(body)
 
 def test_description_query_removes_code_tracebacks_and_error_lines():
@@ -127,7 +128,7 @@ def rows_for(*members):  # (issue_id, state, body); every body holds LINE
     return [(i, s, b + "\n" + LINE, LINE) for i, s, b in members]
 
 def test_style_queries_answers_exclude_source():
-    rows = rows_for((1, "closed", PROSE), (2, "closed", ""), (3, "open", TB))
+    rows = rows_for((1, "closed", PROSE), (2, "closed", ""), (3, "open", 'Traceback (most recent call last):\n  File "a.py", line 1, in <module>'))
     dev, test = style_queries(rows, [{"qid": 1, "query": GROUP, "relevant": [1, 2]}], [])
     assert test == []
     assert [(q["source"], q["style"], q["relevant"]) for q in dev] == [
@@ -179,3 +180,29 @@ def test_evaluate_styles_shape(conn):
     r = evaluate_styles(conn, qs, modes=("keyword",))
     assert list(r) == ["line", "description"] and r["line"]["keyword"]["groups"]["n"] == 1
     assert "vs_line" not in r["line"]["keyword"] and set(r["description"]["keyword"]["vs_line"]) == {"recall", "rr"}
+
+NOTEBOOK = ("---------------------------------------------------------------------------\n"
+            "RuntimeError                              Traceback (most recent call last)\n"
+            "<ipython-input-3-1a2b> in <module>\n----> 3 main()\n\n"
+            "RuntimeError: CUDA out of memory. Tried to allocate 2.00 GiB\n")
+
+def test_traceback_query_notebook_header():
+    q = traceback_query(PROSE + "\n" + NOTEBOOK, TB_GROUP)
+    assert q.startswith("RuntimeError                              Traceback") and q.endswith("2.00 GiB")
+
+def test_description_removes_notebook_traceback():
+    assert "ipython-input" not in description_query(PROSE + "\n" + NOTEBOOK)
+
+def test_traceback_query_takes_the_block_of_its_group():
+    other = TB.replace(TB.splitlines()[-1], "ValueError: shapes do not match at all")
+    assert traceback_query(other + "\n" + TB, TB_GROUP) == TB.strip()
+    assert traceback_query(other, TB_GROUP) is None
+
+NESTED = ('Traceback (most recent call last):\n  File "pywrap_tensorflow.py", line 58, in <module>\n'
+          'ImportError: Traceback (most recent call last):\n  File "pywrap_internal.py", line 28, in swig_import\n'
+          "ImportError: DLL load failed: The specified module could not be found.\n")
+
+def test_nested_traceback_runs_to_the_inner_error():
+    group = mask_error_line("ImportError: Traceback (most recent call last):")  # TF's first error line
+    assert traceback_query(NESTED, group).endswith("could not be found.")
+    assert "pywrap_internal" not in description_query(PROSE + "\n" + NESTED)

@@ -18,28 +18,41 @@ _QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 _HAS_SLASH = re.compile(r"\S*[/\\]\S*")
 _HEX = re.compile(r"0x[0-9a-fA-F]+")
 _NUMBER = re.compile(r"\b\d+(?:\.\d+)?\b")
-_HEADER = "Traceback (most recent call last):"
+_HEADER = re.compile(r"Traceback \(most recent call last\):?")  # IPython and Colab print it without the colon
 _FENCE = re.compile(r"```.*?(?:```|\Z)", re.S)  # an unclosed fence runs to the end of the body
 
 
-def _block_end(body: str, start: int) -> int | None:
-    """End of the first exception line after the traceback header at `start`, or None if the paste stops first."""
-    m = ERROR_LINE.search(body, start + len(_HEADER))  # not a DOTALL regex: ERROR_LINE's .{8,} would cross lines
-    return m.end() if m else None
+def _tracebacks(body: str):
+    """(start, end) of each traceback: from its header's line through the exception line that closes it.
+
+    end is None when the paste stops first. An exception line that opens a nested traceback (TensorFlow's
+    "ImportError: Traceback (most recent call last):") doesn't close it. Not one DOTALL regex: ERROR_LINE's
+    .{8,} would then run across lines.
+    """
+    pos = 0
+    while header := _HEADER.search(body, pos):
+        m = ERROR_LINE.search(body, header.end())
+        while m and _HEADER.search(m.group()):
+            m = ERROR_LINE.search(body, m.end())
+        yield body.rfind("\n", 0, header.start()) + 1, m.end() if m else None
+        if not m:
+            return
+        pos = m.end()
 
 
-def traceback_query(body: str) -> str | None:
-    """A's traceback as pasted: its first header through the exception line that ends it (a chain stops at link one)."""
-    start = body.find(_HEADER)
-    end = _block_end(body, start) if start != -1 else None
-    return body[start:end].strip() if end else None
+def traceback_query(body: str, group: str) -> str | None:
+    """A's traceback as pasted: the first one holding an exception line that masks to A's group (a chain link)."""
+    for start, end in _tracebacks(body):
+        if end and any(mask_error_line(m.group(1)) == group for m in ERROR_LINE.finditer(body, start, end)):
+            return body[start:end].strip()
+    return None
 
 
 def description_query(body: str) -> str | None:
     """A's prose: the body without code fences, tracebacks and exception lines; None if too little is left."""
     text = _FENCE.sub("\n", body)
-    while (start := text.find(_HEADER)) != -1:
-        text = text[:start] + "\n" + text[_block_end(text, start) or len(text):]
+    for start, end in reversed(list(_tracebacks(text))):  # back to front, so earlier offsets stay valid
+        text = text[:start] + "\n" + text[end or len(text):]
     text = " ".join(ERROR_LINE.sub("", text).split())
     return text if len(text) >= MIN_DESCRIPTION else None
 
@@ -98,7 +111,8 @@ def style_queries(rows: list[tuple[int, str, str, str]], dev: list[dict],
                 relevant = [r for r in entry["relevant"] if r != issue_id]
                 if not relevant:  # A was the group's only closed issue: nothing else can answer it
                     continue
-                texts = {"line": line.strip(), "traceback": traceback_query(body), "description": description_query(body)}
+                texts = {"line": line.strip(), "traceback": traceback_query(body, entry["query"]),
+                         "description": description_query(body)}
                 queries += [{"group": entry["query"], "style": s, "source": issue_id, "query": texts[s],
                              "relevant": relevant} for s in STYLES if texts[s]]
         out.append([{"qid": i, **q} for i, q in enumerate(queries, start=1)])

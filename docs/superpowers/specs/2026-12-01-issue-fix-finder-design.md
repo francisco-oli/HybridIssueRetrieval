@@ -331,9 +331,16 @@ are unmasked, A is excluded, and A is removed from the answers).
 - **Styles.** Each style is built from A's opening post and kept as A wrote it, without masking:
   A really is a different user from the answers' authors.
   - `line`: A's first error line, the one that put A in the group.
-  - `traceback`: from A's first `Traceback (most recent call last):` through the first exception
-    line after it (`engine.errors.ERROR_LINE`). There is none when either is missing.
-    *Claude's call:* a chained traceback is cut at its first link, though real chained pastes are longer.
+  - `traceback`: a traceback block runs from the start of the line that holds its header through
+    the exception line that closes it (`engine.errors.ERROR_LINE`). The header is
+    `Traceback (most recent call last):`, or the same words without the colon, as IPython and Colab
+    print them. An exception line that opens a nested traceback, like TensorFlow's
+    `ImportError: Traceback (most recent call last):`, does not close the block. The query is A's
+    first block that holds an exception line masking to A's group. There is none when no block does.
+    *Claude's call:* a chained traceback is cut at the link that holds the group's error, though real
+    chained pastes are longer. *Revised after the final review (2026-12-09):* the first version
+    looked only for the header with its colon, so it missed notebook tracebacks. It also took A's
+    first block, even when that block belonged to another error.
   - `description`: the body with fenced code blocks, traceback blocks (as defined for `traceback`)
     and exception lines removed, and whitespace collapsed. It is kept only if at least 200
     characters remain. Error text mentioned inside a sentence stays, as a user might type it.
@@ -355,7 +362,11 @@ are unmasked, A is excluded, and A is removed from the answers).
 
   Runs are written to `eval/runs/styles-dev-{name}.json` and `eval/runs/styles-test-{name}.json`.
 - **Test-set discipline.** `styles-test.jsonl` is run once in this stage, as the v1.1 baseline for
-  these styles. Its next run is the final report of a later retrieval stage.
+  these styles. Its next run is the final report of a later retrieval stage. *Revised (the user's
+  call, 2026-12-09):* the traceback fix above changed both files after the test set's first run,
+  so it was rebuilt and run a second time. It fixed the measurement, not retrieval, and both runs
+  are committed. `styles-{dev,test}-v1.1.json` belong to the first files (commit 189413a), and
+  `styles-{dev,test}-v1.1-sets2.json` belong to the rebuilt ones.
 - **Learn-by-doing.** This stage has no core SQL, so there is no `TODO(human)`. *Claude's call.*
 
 **Order:** extractors → builder and the two files → scoring and report → dev run and write-up →
