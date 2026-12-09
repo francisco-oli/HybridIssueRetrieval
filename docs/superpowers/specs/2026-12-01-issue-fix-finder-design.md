@@ -367,6 +367,68 @@ one test run. Results are added to this section, as in v1.1.
 - A right answer is still an issue with the same error line. A description query that finds an
   issue with the same symptoms but a different error line counts as a miss.
 
+**Results** (2026-12-09; run file `eval/runs/styles-dev-v1.1.json`).
+
+The dev set has 32 groups: 98 line queries, 67 traceback queries (from 27 groups) and 72
+description queries (from 30 groups). Scores are group-level means, with 95% CIs over groups:
+
+| style | mode | Recall@10 [95% CI] | MRR@10 [95% CI] | p95 ms |
+|---|---|---|---|---|
+| line | keyword | 0.552 [0.407, 0.698] | 0.336 [0.224, 0.457] | 134 |
+| line | vector | 0.719 [0.583, 0.842] | 0.590 [0.465, 0.710] | 112 |
+| line | **hybrid** | **0.713 [0.575, 0.840]** | **0.611 [0.483, 0.736]** | 100 |
+| traceback | keyword | 0.254 [0.112, 0.414] | 0.114 [0.043, 0.205] | 515 |
+| traceback | vector | 0.543 [0.382, 0.699] | 0.433 [0.291, 0.578] | 510 |
+| traceback | **hybrid** | **0.513 [0.343, 0.685]** | **0.347 [0.217, 0.492]** | 562 |
+| description | keyword | 0.089 [0.006, 0.189] | 0.024 [0.003, 0.053] | 494 |
+| description | vector | 0.167 [0.034, 0.300] | 0.131 [0.033, 0.249] | 520 |
+| description | **hybrid** | **0.159 [0.045, 0.286]** | **0.089 [0.015, 0.187]** | 525 |
+
+Difference from the `line` query of the same source issue, averaged per group:
+
+| style | mode | ΔRecall@10 [95% CI] | ΔMRR@10 [95% CI] |
+|---|---|---|---|
+| traceback | keyword | −0.244 [−0.414, −0.080] | −0.232 [−0.361, −0.111] |
+| traceback | vector | −0.117 [−0.214, −0.037] | −0.080 [−0.163, −0.005] |
+| traceback | hybrid | −0.131 [−0.234, −0.043] | −0.245 [−0.367, −0.135] |
+| description | keyword | −0.421 [−0.577, −0.269] | −0.271 [−0.387, −0.165] |
+| description | vector | −0.549 [−0.701, −0.397] | −0.440 [−0.568, −0.316] |
+| description | hybrid | −0.539 [−0.687, −0.389] | −0.498 [−0.629, −0.367] |
+
+Hybrid minus vector, paired per query: line R −0.006 [−0.060, 0.047], MRR +0.021 [−0.043, 0.081];
+traceback R −0.030 [−0.113, 0.054], MRR −0.086 [−0.207, 0.030]; description R −0.008
+[−0.108, 0.089], MRR −0.043 [−0.110, 0.006].
+
+What the numbers do and don't show:
+- **A single error line was the easy case.** With its own issue excluded, a raw error line finds
+  another issue with the same error at hybrid Recall@10 0.713. On `dev.jsonl` the figure is 0.942,
+  where the answer is usually the issue the line came from. The two sets have different queries
+  and groups, so this is not a paired comparison. Still, it suggests how much of the old number
+  came from issues finding themselves.
+- **A traceback does worse than its own error line,** with significant drops in every mode
+  (hybrid MRR −0.245). 56 of the 67 tracebacks are 1,800 characters or shorter, so `search_text`
+  searches them as typed, frames included. A likely cause is that the frames add words the
+  answers don't share: paths, user names, file names. Keyword search drops the most (Recall@10
+  0.254). That fits, because its 50 rarest words would be exactly such tokens, but it was not
+  measured. Tracebacks over 1,800 characters, which get cut to their exception lines, do no better
+  (11 queries in 8 groups, too few to compare).
+- **Descriptions mostly fail:** hybrid Recall@10 0.159, which is −0.539 against the line. The
+  engine finds issues through their error text, and prose without that text rarely reaches the
+  same error group. The second known limit applies here: an issue with the same symptom under a
+  different error line counts as a miss, and this eval can't say how often that happens.
+- **Unfenced code in descriptions** (24 of 72 queries; the build keeps it, because only fenced
+  code is removed) does not inflate the score. Those queries score lower: hybrid Recall@10 0.051
+  in 10 groups, against 0.174 for prose only in 25 groups.
+- **Hybrid vs vector:** no style shows a significant difference, so the keyword half adds nothing
+  measurable for any input style (open finding 2 of v1.1). On tracebacks, hybrid's MRR leans
+  below vector's.
+- **Latency:** traceback and description queries take about 0.5 s at p95 in every mode, against
+  0.10–0.13 s for lines. That is within the 1 s paste budget. The 300 ms p95 budget was set for
+  line queries. Why vector mode is as slow as hybrid on long queries was not measured.
+- **Precision:** with 27–32 groups the CIs are about ±0.15, as expected. The gaps between styles
+  are larger than that, so the order line > traceback > description holds. Smaller differences
+  within one style don't show.
+
 ## Roadmap (one implementation plan per stage)
 
 1. **Retrieval engine v1** on the snapshot slice: clean `issues`, embeddings, hybrid search
