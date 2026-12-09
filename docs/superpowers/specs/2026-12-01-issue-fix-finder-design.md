@@ -208,6 +208,8 @@ candidate depth · chunking (below) · a traceback query set.
   similar context from a short description that has an error on its own line; and cutting
   out only the stack frames, which needs more code for a gain nothing here measures.
   Retrieval quality for descriptions and mixed inputs is unmeasured.
+  *Superseded by the reranker round (roadmap 1.3, the user's call, 2026-12-09):* input with
+  exception lines is now searched by them, at any length.
 - **Keyword normalization:** `search_issues` gets a fifth parameter, `kw_norm integer`,
   passed to `ts_rank_cd` as its normalization bitmask. It is swept on dev over 0, 1, 2, 4,
   8 and 16. The value with the best hybrid MRR@10 becomes the default if it passes the keep
@@ -506,6 +508,158 @@ style. "Long" means over `FIT_CHARS` (1,800) characters. "Code signs" means a ma
 `groups`. The `recall@10` and `mrr@10` beside them come from `evaluate()`: they are query-weighted,
 with CIs over queries, and they are not the ones reported here.
 
+## Reranker (scoped 2026-12-09)
+
+**Why.** Lines and tracebacks are the inputs the product is for. The query-styles eval showed that
+hybrid search finds their answers but ranks them badly. On `styles-dev`, its ~90 candidates hold a
+right answer for 0.922 of the line groups, but its top 10 hold one for only 0.713. Tracebacks do worse
+(0.533), because their frames mislead both the search and the ranking. A cross-encoder reads the
+query and each candidate together, and it re-sorts the list. Descriptions stay out of scope: their
+candidates rarely hold an answer at all (ceiling 0.315). That is a query-side problem, and it waits
+for the LLM in stage 2.
+
+**How the recipe was chosen: a sweep on the dev sets** (2026-12-09). It was a throwaway script;
+every configuration is in `eval/reranker-sweep.md`.
+
+*The user's call:* pick on quality alone and ignore latency. The product will either call a hosted
+API or run on a machine sized for it, not on this laptop.
+
+The sweep re-sorted the hybrid list of every `styles-dev` query, with the source dropped, along
+these choices:
+- **model:** four fastembed cross-encoders;
+- **depth:** 10, 20, 50 or 100;
+- **order:** the reranker's order alone, or blended with the hybrid order by RRF;
+- **for tracebacks:** two candidate lists (searched as typed, or by the exception lines), crossed
+  with three reranker queries (as typed, the exception lines, or the last 600 characters).
+
+The finalists also ran on `dev.jsonl`. What it found (group-level Recall@10):
+- **Winner:** MiniLM-L-6 at depth 100, using its order alone, with the exception lines as both the
+  search text and the reranker's query. Line goes 0.713 → 0.880 and traceback 0.533 → 0.874, both
+  with CIs above 0. On `dev.jsonl` it goes 0.942 → 0.983.
+- **Larger models buy nothing.** MiniLM-L-12 and bge-reranker-base tie on recall and score lower on
+  MRR, at about 2× and 5.5× the cost.
+- **The reranker's query decides everything.** Given the whole traceback, it drops tracebacks to
+  0.131, with a CI below 0. The last 600 characters fail too (0.368). The frames pull it toward
+  issues that share stack frames instead of the error.
+- **Search alone helps.** Searching by the exception lines, with no reranker, already lifts
+  tracebacks to 0.667.
+- **Descriptions get worse the deeper they are reranked:** −0.07 at depth 100, with a CI that spans 0.
+
+**Goals:**
+- any input with exception lines is searched by those lines;
+- a `rerank` mode in which MiniLM-L-6 re-sorts the whole hybrid list by the input's exception lines;
+- each change judged by its own committed dev runs, then one final test report;
+- paired comparisons between runs on the styles sets.
+
+**Non-goals:** improving descriptions (stage 2) · a hosted rerank API (a deployment choice for stage
+4) · speed work (int8 models, shorter passages) · fine-tuning the reranker · changes to
+`search_issues` or other SQL · re-tuning `kw_norm` or the RRF constant · a mixed-input query style.
+
+**Anti-goals:** letting the reranker read stack frames · reranking input that has no exception line ·
+deciding anything from a test-set result · crediting the reranker with the gain from the search-text
+change.
+
+**Approaches considered**
+
+| Decision | Chosen | Rejected, and why |
+|---|---|---|
+| Where reranking runs, *Claude's call* | **In Python, after the SQL.** `search_issues` stays the candidate finder, and `engine/rerank.py` re-sorts its list. | Inside Postgres: that needs an extension (pgml, plpython) the project doesn't use. A hosted rerank API (Cohere, Jina, Voyage): it's a model the sweep never tested, it sends users' errors to a third party, and it needs keys. That's a stage-4 deployment choice, and switching later touches one module. |
+| Model (sweep) | **MiniLM-L-6** (`Xenova/ms-marco-MiniLM-L-6-v2`, 0.08 GB, in the installed fastembed). | MiniLM-L-12, jina-tiny, bge-reranker-base: the same recall or lower MRR, at equal or higher cost. |
+| Depth (sweep) | **The whole hybrid list**: the keyword top 50 plus the vector top 50, about 90 issues. | 10, 20, 50: lower recall. Depth 10 can't change Recall@10 at all. |
+| Order (sweep) | **The reranker's order alone.** | Blending with the hybrid order by RRF: about 0.05 lower on lines and tracebacks. |
+| What the search and the reranker read (sweep; the user's call) | **The input's exception lines**, whenever it has any. | The traceback as typed (0.131 after reranking). Its last 600 characters (0.368). |
+| Input without exception lines (the user's call) | **The hybrid order, unchanged.** | Reranking it: descriptions fall as depth grows. Blending by RRF: flat, and more code for no measured gain. |
+| Latency (the user's call) | **Reported, not gated**, in this round. | The v1.1 budgets (300 ms p95, 1 s per paste). Reranking ~90 passages takes about 9 s per search on this laptop. |
+| Learn-by-doing (the user's call) | **No `TODO(human)`.** Claude writes all of it. | |
+
+**Decisions**
+- **Search text.** This revises v1.1's option B; the user's call.
+  - `search_text(text)` returns the input's exception lines whenever it has any, at any length.
+    They come from the same extractor: distinct lines, the last 3, each cut to 1,000 characters,
+    joined by newlines.
+  - Input with none is kept as typed up to 1,800 characters; longer input keeps its last 1,800.
+  - Keyword search and vector search both use it.
+  - **What it changes on the eval sets:** 118 of the 143 traceback queries. The other 25 were
+    already over 1,800 characters and already cut. It changes no line or description query.
+  - **Two masked lines** across `dev.jsonl` and `queries.jsonl` are not exception lines by the
+    Python pattern: `_mysql_exceptions.OperationalError: (, '')` and
+    `subprocess.CalledProcessError: Command`. Their text stays the same.
+- **The reranker's query** is the input's exception lines, joined by newlines. This is the same
+  text `search_text` gives such input, but it is defined on its own, so change 2 does not depend on
+  change 1 being kept.
+- **The `rerank` mode** is `search(conn, query, k, mode="rerank")`.
+  - **Input with exception lines:**
+    1. Call `search_issues` in hybrid mode with k = 100, which returns its whole list.
+    2. Fetch the candidates' title and body in one more query.
+    3. Build each passage with `issue_text(title, body)`, the same error-first passage that is
+       embedded.
+    4. Score each (reranker query, passage) pair with MiniLM-L-6. The model cuts each pair at 512
+       tokens.
+    5. Sort by score, highest first; ties keep the hybrid order.
+    6. Return the top k. `Hit.score` holds the reranker's score, and `kw_rank` and `vec_rank` keep
+       their values.
+  - **Input without exception lines:** exactly hybrid mode. That covers all 140 description
+    queries, and the two masked lines above, which the sweep did rerank.
+  - **The model** loads once per process from `~/.cache/fastembed`, the way bge-small does in
+    `engine/embed.py`. `scripts/eval_retrieval.py` loads it before timing anything.
+  - **The CLI:** `scripts/search.py` gains the mode, which becomes its default if it is kept.
+- **Leaving the source out stays exact.** `evaluate()` fetches k+1 results and drops the source after
+  reranking. Each pair is scored on its own, so the other candidates come out in the order the
+  sweep gave them (it dropped the source before reranking).
+- **Eval modes.** `rerank` joins keyword, vector and hybrid in both the `dev.jsonl` runs and the
+  styles runs. *Claude's call:* the record shows every mode side by side. A run then takes about
+  30–40 minutes per set on this laptop.
+- **Comparing runs on the styles sets.**
+  - `--against NAME` now works for `styles-dev` and `styles-test`. For each style and mode in both
+    runs, it takes the difference per query (same qid), averages it per group, and bootstraps over
+    groups (10,000 resamples, seed 0).
+  - Every styles run also reports `rerank` minus `hybrid` per style, within the run, computed the
+    same way. Every `dev.jsonl` run reports it per query, with `paired_delta`.
+- **Keep rule for this round** (v1.1's rule, extended to the styles sets). A change is kept when,
+  against the champion, all of these hold:
+  - on `styles-dev`, recall@10 or MRR@10 has a paired CI entirely above 0 in at least one style;
+  - on `styles-dev`, no style has either metric's CI entirely below 0;
+  - on `dev.jsonl`, neither metric's CI is entirely below 0.
+
+  Latency is reported, not gated. Each change is judged like this:
+  - **change 1 (search text):** hybrid mode, against `styles-dev-v1.1-sets2` and `dev-source-filter`;
+  - **change 2 (`rerank`):** `rerank` against `hybrid` within its own run.
+
+  A change that fails is reverted, and its run is still committed.
+- **Wiring checks.** The sweep already measured both changes, so the runs must agree with it.
+  - **Change 1**, hybrid mode on `styles-dev`: line 0.713, traceback 0.667 (MRR 0.615), description
+    0.159. `dev.jsonl` must not move: Δ 0.000.
+  - **Change 2**, `rerank` mode on `styles-dev`: line 0.880 (MRR 0.799), traceback 0.874 (MRR
+    0.804), description 0.159. `dev.jsonl`: 0.983 (MRR 0.908).
+  - Small gaps can come from the two masked lines above and from float noise in batching. A larger
+    gap means the build differs from the sweep, and it is investigated before the keep decision.
+- **Run names:**
+  - dev runs: `dev-searchtext`, `styles-dev-searchtext`, `dev-rerank`, `styles-dev-rerank`;
+  - final: `test-v1.3` against `test-v1.1`, and `styles-test-v1.3` against `styles-test-v1.1-sets2`.
+- **Test-set discipline.** Both test sets run once, after both keep decisions. It is the third run
+  for each.
+
+**Order:**
+1. styles `--against`;
+2. change 1 (search text) and its dev runs;
+3. change 2 (the `rerank` mode) and its dev runs;
+4. the final test report.
+
+Results are added to this section, as in v1.1.
+
+**Limits known in advance:**
+- **The dev numbers are optimistic.** The recipe is the best of about 190 configurations on
+  `styles-dev`. The test run gives the honest number.
+- **The eval favours exception lines.** A right answer is an issue with the same exception line, so
+  matching on exception lines wins partly by construction. What the frames would tell a person
+  choosing among same-error issues (which library raised it, for example) is unmeasured.
+- **Mixed input loses its prose.** In input that mixes an error line with prose ("worked on 4.29"),
+  the prose is now dropped from both the search and the reranking. No eval style covers this; it is
+  why v1.1's option B kept the prose.
+- **Speed:** about 9 s per search in `rerank` mode on this laptop (i7-8665U, CPU only). Hybrid mode
+  is unchanged.
+- **Precision:** with about 30 groups per style, CIs are about ±0.15.
+
 ## Roadmap (one implementation plan per stage)
 
 1. **Retrieval engine v1** on the snapshot slice: clean `issues`, embeddings, hybrid search
@@ -514,6 +668,8 @@ with CIs over queries, and they are not the ones reported here.
    extractor, keyword normalization, error-first passages.
 1.2. **Eval: query styles** (section above): traceback and description queries from issues
    that share an error, scored with the source issue excluded.
+1.3. **Reranker** (section above): input searched by its exception lines, and a cross-encoder
+   that re-sorts the hybrid list.
 2. **RAG answers:** `issue_comments` (snapshot events + API comments), SQL that finds the
    comment that resolved an issue (e.g. last maintainer comment before close), prompt with
    cited threads, LLM generation, checks that citations are valid, LLM-as-judge for grounding.
