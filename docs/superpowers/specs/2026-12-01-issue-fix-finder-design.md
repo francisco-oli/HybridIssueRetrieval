@@ -282,12 +282,238 @@ What the numbers do and don't show:
   measurable gain over vector alone. Fusion was a non-goal for this stage.
 - **Unmeasured interaction:** `kw_norm` was not re-swept after the passage change.
 
+## Eval: query styles (scoped 2026-12-09)
+
+**Why.** Before anything more is built on retrieval (answers, then the product), measure how it
+does on what users actually paste. Every eval query today is one masked error line. Users also
+paste a whole traceback, or describe the problem in words, and both are unmeasured (v1.1
+Results, "Eval bias"). This stage measures them. It changes no retrieval code.
+
+**Where the queries come from: two issues, same error.** Some corpus issues share their error
+line with another issue: these are the eval's groups. Issue A's own text becomes the query, once
+per style. The other closed issues in A's group are the right answers, and A is removed from the
+results before scoring. A was written by someone other than the authors of the answers, so a
+match is not self-retrieval. Recon (2026-12-09): 57 groups have an issue A plus at least one
+other closed issue, and 25 of those groups are in the test set. They hold 147 candidate
+traceback queries and 149 description queries.
+
+**Goals:**
+- recall@10 and MRR@10 for each style and mode (keyword, vector, hybrid), with 95% CIs and latency;
+- each style's paired difference from the `line` style on the same source issues;
+- a held-out split that follows the existing dev/test split.
+
+**Non-goals:** improving retrieval for any style · LLM-written queries · queries taken from issues
+outside the 30 repos · a "whole body" style · changing the keep rule (it is still judged on
+`eval/dev.jsonl`).
+
+**Anti-goals:** scoring a query whose own issue can be returned · tuning on `styles-test.jsonl` ·
+comparing these numbers with `dev.jsonl` numbers as if they measured the same thing (the queries
+are unmasked, A is excluded, and A is removed from the answers).
+
+**Approaches considered**
+
+| Decision | Chosen | Rejected, and why |
+|---|---|---|
+| Query source (the user's call) | **Two issues, same error** (leave-one-out inside the 30 repos). The text is real, and every style comes from the same issues with the same answers, so the styles compare directly. | LLM-written descriptions of today's 451 groups: about 8× more groups, but synthetic. The LLM may reuse the issue's own words, the LLM choice would have to be made now, and it can't produce an honest traceback. Revisit if a style needs tuning. Issues from other repos as query text: out, because the product covers ML repos only. Duplicate links: 55 "duplicate of #N" comments exist, and none of their targets is in the corpus. |
+| Excluding A, *Claude's call* | **A filter in Python:** fetch k+1 results, drop A, keep k. | An `exclude` parameter on `search_issues`. It is exact, because A would also stop taking a candidate slot inside RRF, but that inaccuracy is far below these error bars. |
+| Error bars, *Claude's call* | **Resample groups.** | Resample queries: queries from one group share their answers and rise and fall together, so this would fake precision. |
+
+**Decisions**
+- **Groups and answers.** The groups are the entries of `eval/dev.jsonl` and `eval/queries.jsonl`.
+  An entry's key is its masked line, and its answers are its `relevant` list. A source issue A is
+  any corpus issue, open or closed, whose first error line masks to a group's key. "First error
+  line" uses the same Postgres pattern as `scripts/build_eval_set.py`. A's answers are the
+  group's `relevant` minus A. If nothing is left, A is skipped. The build aborts if an entry's
+  `relevant` no longer equals the closed issues whose first error line masks to its key, because
+  that means the corpus changed. This is the same check `dev_queries` makes.
+- **Split.** A group's queries go to `eval/styles-dev.jsonl` if its key is in `dev.jsonl`, and to
+  `eval/styles-test.jsonl` if its key is in `queries.jsonl`.
+- **Styles.** Each style is built from A's opening post and kept as A wrote it, without masking:
+  A really is a different user from the answers' authors.
+  - `line`: A's first error line, the one that put A in the group.
+  - `traceback`: a traceback block runs from the start of the line that holds its header through
+    the exception line that closes it (`engine.errors.ERROR_LINE`). The header is
+    `Traceback (most recent call last):`, or the same words without the colon, as IPython and Colab
+    print them. An exception line that opens a nested traceback, like TensorFlow's
+    `ImportError: Traceback (most recent call last):`, does not close the block. The query is A's
+    first block that holds an exception line masking to A's group. There is none when no block does.
+    *Claude's call:* a chained traceback is cut at the link that holds the group's error, though real
+    chained pastes are longer. *Revised after the final review (2026-12-09):* the first version
+    looked only for the header with its colon, so it missed notebook tracebacks. It also took A's
+    first block, even when that block belonged to another error.
+  - `description`: the body with fenced code blocks, traceback blocks (as defined for `traceback`)
+    and exception lines removed, and whitespace collapsed. It is kept only if at least 200
+    characters remain. Error text mentioned inside a sentence stays, as a user might type it.
+- **Queries go through `search()`** as a user's paste does, so `search_text` cuts a query over
+  1,800 characters down to its exception lines.
+- **File format:** one JSON object per line, `{"qid", "group", "style", "source", "query", "relevant"}`.
+  `group` is the masked line and `source` is A's `issue_id`. qids run 1..n in the order (group, source, style).
+- **Build.** `scripts/build_eval_set.py --styles` writes both files. Like `queries.jsonl`,
+  `styles-test.jsonl` is frozen once committed, and the script refuses to overwrite it.
+- **Scoring.** `evaluate()` drops a query's `source` from its results before scoring: it fetches
+  k+1, drops the source, and keeps k. Sets without `source` behave as before, so `dev.jsonl`
+  must reproduce `dev-wordcap` exactly.
+- **Report**, for each style and mode:
+  - recall@10 and MRR@10, as the mean over groups of each group's mean, each with a 95% bootstrap
+    CI over groups (10,000 resamples, seed 0);
+  - p50 and p95 latency, reported but not gated;
+  - each style's paired difference from `line`. Every A has a `line` query, so the difference is
+    taken per source issue, averaged per group, and bootstrapped over groups.
+
+  Runs are written to `eval/runs/styles-dev-{name}.json` and `eval/runs/styles-test-{name}.json`.
+- **Test-set discipline.** `styles-test.jsonl` is run once in this stage, as the v1.1 baseline for
+  these styles. Its next run is the final report of a later retrieval stage. *Revised (the user's
+  call, 2026-12-09):* the traceback fix above changed both files after the test set's first run,
+  so it was rebuilt and run a second time. It fixed the measurement, not retrieval, and both runs
+  are committed. `styles-{dev,test}-v1.1.json` belong to the first files (commit 189413a), and
+  `styles-{dev,test}-v1.1-sets2.json` belong to the rebuilt ones.
+- **Learn-by-doing.** This stage has no core SQL, so there is no `TODO(human)`. *Claude's call.*
+
+**Order:** extractors → builder and the two files → scoring and report → dev run and write-up →
+one test run. Results are added to this section, as in v1.1.
+
+**Limits known in advance:**
+- About 32 dev groups and 25 test groups give CIs of roughly ±0.15. That is enough to show a large
+  gap between styles, and too coarse to judge small tuning changes.
+- A right answer is still an issue with the same error line. A description query that finds an
+  issue with the same symptoms but a different error line counts as a miss.
+
+**Results** (2026-12-09; run files `eval/runs/styles-dev-v1.1-sets2.json` and
+`eval/runs/styles-test-v1.1-sets2.json`, on the rebuilt query files; see "Revision" below).
+
+The dev set has 32 groups: 98 line queries, 78 traceback queries (from 29 groups) and 71
+description queries (from 30 groups). Scores are group-level means, with 95% CIs over groups:
+
+| style | mode | Recall@10 [95% CI] | MRR@10 [95% CI] | p95 ms |
+|---|---|---|---|---|
+| line | keyword | 0.552 [0.407, 0.698] | 0.336 [0.224, 0.457] | 103 |
+| line | vector | 0.719 [0.583, 0.842] | 0.590 [0.465, 0.710] | 99 |
+| line | **hybrid** | **0.713 [0.575, 0.840]** | **0.611 [0.483, 0.736]** | 92 |
+| traceback | keyword | 0.291 [0.145, 0.448] | 0.130 [0.056, 0.220] | 567 |
+| traceback | vector | 0.570 [0.423, 0.710] | 0.481 [0.340, 0.621] | 540 |
+| traceback | **hybrid** | **0.533 [0.371, 0.693]** | **0.416 [0.279, 0.560]** | 522 |
+| description | keyword | 0.089 [0.006, 0.189] | 0.024 [0.003, 0.053] | 493 |
+| description | vector | 0.167 [0.034, 0.300] | 0.130 [0.031, 0.248] | 503 |
+| description | **hybrid** | **0.159 [0.047, 0.287]** | **0.089 [0.015, 0.187]** | 489 |
+
+Difference from the `line` query of the same source issue, averaged per group:
+
+| style | mode | ΔRecall@10 [95% CI] | ΔMRR@10 [95% CI] |
+|---|---|---|---|
+| traceback | keyword | −0.239 [−0.400, −0.083] | −0.220 [−0.336, −0.112] |
+| traceback | vector | −0.127 [−0.205, −0.058] | −0.085 [−0.177, 0.004] |
+| traceback | hybrid | −0.134 [−0.232, −0.050] | −0.199 [−0.289, −0.115] |
+| description | keyword | −0.420 [−0.577, −0.268] | −0.273 [−0.389, −0.166] |
+| description | vector | −0.550 [−0.702, −0.398] | −0.445 [−0.575, −0.321] |
+| description | hybrid | −0.539 [−0.687, −0.388] | −0.495 [−0.627, −0.365] |
+
+Hybrid minus vector (per-query differences averaged per group, CIs over groups): line R −0.006
+[−0.060, 0.047], MRR +0.021 [−0.043, 0.081]; traceback R −0.037 [−0.134, 0.051], MRR −0.065
+[−0.192, 0.053]; description R −0.007 [−0.107, 0.093], MRR −0.041 [−0.108, 0.008].
+
+**Held-out test set** (the rebuilt `styles-test.jsonl`; its second run, see "Revision"): 25 groups,
+with 84 line queries, 65 traceback queries (24 groups) and 69 description queries (25 groups).
+
+| style | mode | Recall@10 [95% CI] | MRR@10 [95% CI] | Δ vs line: Recall@10 | Δ vs line: MRR@10 | p95 ms |
+|---|---|---|---|---|---|---|
+| line | keyword | 0.528 [0.357, 0.700] | 0.233 [0.130, 0.356] | | | 69 |
+| line | vector | 0.674 [0.522, 0.817] | 0.539 [0.399, 0.679] | | | 63 |
+| line | **hybrid** | **0.717 [0.578, 0.847]** | **0.568 [0.429, 0.706]** | | | 64 |
+| traceback | keyword | 0.215 [0.090, 0.360] | 0.121 [0.051, 0.201] | −0.294 [−0.452, −0.150] | −0.131 [−0.232, −0.051] | 526 |
+| traceback | vector | 0.394 [0.255, 0.536] | 0.362 [0.226, 0.510] | −0.265 [−0.435, −0.109] | −0.179 [−0.317, −0.051] | 508 |
+| traceback | **hybrid** | **0.429 [0.283, 0.580]** | **0.316 [0.181, 0.462]** | −0.282 [−0.445, −0.122] | −0.239 [−0.386, −0.102] | 560 |
+| description | keyword | 0.052 [0.012, 0.105] | 0.019 [0.004, 0.039] | −0.518 [−0.689, −0.346] | −0.219 [−0.334, −0.122] | 491 |
+| description | vector | 0.050 [0.010, 0.103] | 0.034 [0.004, 0.081] | −0.652 [−0.792, −0.502] | −0.545 [−0.685, −0.406] | 485 |
+| description | **hybrid** | **0.076 [0.012, 0.172]** | **0.061 [0.004, 0.132]** | −0.691 [−0.826, −0.545] | −0.549 [−0.681, −0.417] | 494 |
+
+Hybrid minus vector on test (per-query differences averaged per group): line R +0.043 [−0.078,
+0.174], MRR +0.029 [−0.091, 0.153]; traceback R +0.035 [−0.002, 0.086], MRR −0.046 [−0.119,
+0.026]; description R +0.026 [0.000, 0.071], MRR +0.026 [−0.006, 0.069].
+
+What the numbers do and don't show:
+- **A single error line was the easy case.** With its own issue excluded, a raw error line finds
+  another issue with the same error at hybrid Recall@10 0.713 on dev and 0.717 on test. On
+  `dev.jsonl` the figure is 0.942, where the answer is usually the issue the line came from. The
+  sets have different queries and groups, so this is not a paired comparison. Still, it suggests
+  how much of the old number came from issues finding themselves.
+- **A traceback does worse than its own error line,** significantly on both sets in every mode, on
+  recall and on MRR. The one exception is vector MRR on dev, whose CI just crosses 0. Hybrid Recall@10 drops by 0.134 on dev
+  and 0.282 on test. Most tracebacks (67 of 78 on dev, 51 of 65 on test) are 1,800 characters or
+  shorter, so `search_text` searches them as typed, frames included. A likely cause is that the
+  frames add words the answers don't share: paths, user names, file names. Keyword search scores
+  lowest on tracebacks (Recall@10 0.291 on dev, 0.215 on test). That fits, because its 50 rarest
+  words would be exactly such tokens. But its drop from the line is not significantly larger than
+  vector's (dev −0.112 [−0.299, 0.071], test −0.029 [−0.159, 0.115]), so the cause stays
+  unmeasured.
+- **Long tracebacks** (over 1,800 characters, cut to their exception lines) are where the sets
+  disagree. On dev they score below the shorter ones (hybrid Recall@10 0.338 vs 0.530, 11 queries
+  in 9 groups). On test they score far above them (0.901 vs 0.276, 14 queries in 9 groups). Both
+  subsets are too small to settle it, but on test this points at searching a short traceback as
+  typed as the weak step.
+- **Descriptions mostly fail:** hybrid Recall@10 0.159 on dev and 0.076 on test, 0.54–0.69 below
+  the line. The engine finds issues through their error text, and prose without that text rarely
+  reaches the same error group. The second known limit applies here: an issue with the same symptom
+  under a different error line counts as a miss, and this eval can't say how often that happens.
+- **Unfenced code in descriptions** (21 of 71 dev queries and 21 of 69 test queries; the build
+  keeps it, because only fenced code is removed). Its effect is inconclusive. On dev, those queries
+  score lower than prose only (hybrid Recall@10 0.050 in 10 groups vs 0.174 in 25). On test they
+  score higher (0.174 in 10 groups vs 0.078 in 22).
+- **Hybrid vs vector:** no style shows a significant difference on either set, so the keyword half
+  adds nothing measurable for any input style (open finding 2 of v1.1).
+- **Latency:** traceback and description queries take about 0.5 s at p95 in every mode, against
+  about 0.1 s for lines. That is within the 1 s paste budget. The 300 ms p95 budget was set for
+  line queries. The three modes cost about the same, because every mode embeds the query
+  (`engine/search.py`) and `search_issues` builds both candidate lists before it filters by mode
+  (`db/004`). The keyword list's cost grows with the query's distinct words.
+- **Dev and test agree** on the main findings:
+  - a line scores about 0.72 Recall@10 in hybrid mode on both;
+  - the order line > traceback > description holds on both;
+  - every Δ against the line is below 0 on both, significantly in all but one case;
+  - hybrid and vector are not significantly apart on either.
+
+  **They differ in size:** on test, tracebacks and descriptions fall further below the line. Their
+  CIs overlap, as expected with about 25–30 groups per set.
+- **Precision:** with 24–32 groups the CIs are about ±0.15. The gaps between styles are larger than
+  that, so the order line > traceback > description holds. Smaller differences within one style
+  don't show.
+- **Remaining limits:**
+  - 4 sources hold a traceback that belongs to another error than their group's, so they get no
+    traceback query.
+  - A body the snapshot truncated can start inside a code fence. That flips the fence pairing, so
+    code stays and prose goes. Seen once (test source 1141528699).
+  - Partial frames pasted without a header stay in descriptions.
+
+**Revision (2026-12-09).** The final review found two problems in the first query files.
+- Notebook tracebacks were missed. IPython and Colab print the header without its colon, so 27 of
+  182 sources (dev 14, test 13) got no traceback query, and their frames could stay in their
+  description.
+- 5 of 120 traceback queries ended at a different error than their group's.
+
+The user chose to fix the extractor and rebuild both files (the `traceback` rule above), so the test
+set ran a second time. That fixed the measurement, not retrieval. The rebuild added 33 notebook and
+nested tracebacks and left no traceback without its group's error.
+
+The first runs (`styles-{dev,test}-v1.1.json`, files as of commit 189413a) gave hybrid Recall@10:
+- tracebacks: 0.513 on dev and 0.374 on test (now 0.533 and 0.429);
+- descriptions: 0.159 on dev (unchanged) and 0.080 on test (now 0.076).
+
+No conclusion changed.
+
+How the extra numbers were computed: the subsets and the hybrid-minus-vector figures come from the
+run files through `group_scores`. For hybrid minus vector, `against` is the vector run of the same
+style. "Long" means over `FIT_CHARS` (1,800) characters. "Code signs" means a match of
+`\bimport \w|\bdef \w+\(|\w+ = \w+\(|File "`. In the run files, the headline numbers live under
+`groups`. The `recall@10` and `mrr@10` beside them come from `evaluate()`: they are query-weighted,
+with CIs over queries, and they are not the ones reported here.
+
 ## Roadmap (one implementation plan per stage)
 
 1. **Retrieval engine v1** on the snapshot slice: clean `issues`, embeddings, hybrid search
    function, CLI, frozen eval and baseline numbers.
 1.1. **Retrieval v1.1** (section above): a dev/test eval with error bars and latency, a query
    extractor, keyword normalization, error-first passages.
+1.2. **Eval: query styles** (section above): traceback and description queries from issues
+   that share an error, scored with the source issue excluded.
 2. **RAG answers:** `issue_comments` (snapshot events + API comments), SQL that finds the
    comment that resolved an issue (e.g. last maintainer comment before close), prompt with
    cited threads, LLM generation, checks that citations are valid, LLM-as-judge for grounding.
