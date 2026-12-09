@@ -367,7 +367,7 @@ one test run. Results are added to this section, as in v1.1.
 - A right answer is still an issue with the same error line. A description query that finds an
   issue with the same symptoms but a different error line counts as a miss.
 
-**Results** (2026-12-09; run file `eval/runs/styles-dev-v1.1.json`).
+**Results** (2026-12-09; run files `eval/runs/styles-dev-v1.1.json` and `eval/runs/styles-test-v1.1.json`).
 
 The dev set has 32 groups: 98 line queries, 67 traceback queries (from 27 groups) and 72
 description queries (from 30 groups). Scores are group-level means, with 95% CIs over groups:
@@ -410,15 +410,20 @@ What the numbers do and don't show:
   searches them as typed, frames included. A likely cause is that the frames add words the
   answers don't share: paths, user names, file names. Keyword search drops the most (Recall@10
   0.254). That fits, because its 50 rarest words would be exactly such tokens, but it was not
-  measured. Tracebacks over 1,800 characters, which get cut to their exception lines, do no better
-  (11 queries in 8 groups, too few to compare).
+  measured. Tracebacks over 1,800 characters get cut to their exception lines, and the two sets
+  disagree on them. On dev they do no better than shorter ones (hybrid Recall@10 0.284 vs 0.516,
+  11 queries in 8 groups). On test they do much better (0.888 vs 0.208, 12 queries in 8 groups).
+  Both subsets are too small to settle it, but on test this points at searching a short traceback
+  as typed as the weak step.
 - **Descriptions mostly fail:** hybrid Recall@10 0.159, which is −0.539 against the line. The
   engine finds issues through their error text, and prose without that text rarely reaches the
   same error group. The second known limit applies here: an issue with the same symptom under a
   different error line counts as a miss, and this eval can't say how often that happens.
-- **Unfenced code in descriptions** (24 of 72 queries; the build keeps it, because only fenced
-  code is removed) does not inflate the score. Those queries score lower: hybrid Recall@10 0.051
-  in 10 groups, against 0.174 for prose only in 25 groups.
+- **Unfenced code in descriptions** (24 of 72 dev queries and 25 of 71 test queries; the build
+  keeps it, because only fenced code is removed). Its effect is inconclusive. On dev, those queries
+  score lower than prose only (hybrid Recall@10 0.051 in 10 groups vs 0.174 in 25). On test they
+  score higher (0.200 in 10 groups vs 0.061 in 22). Pure prose does no better than the description
+  numbers above, and on test it does worse.
 - **Hybrid vs vector:** no style shows a significant difference, so the keyword half adds nothing
   measurable for any input style (open finding 2 of v1.1). On tracebacks, hybrid's MRR leans
   below vector's.
@@ -428,6 +433,36 @@ What the numbers do and don't show:
 - **Precision:** with 27–32 groups the CIs are about ±0.15, as expected. The gaps between styles
   are larger than that, so the order line > traceback > description holds. Smaller differences
   within one style don't show.
+
+**Held-out test set** (the frozen `styles-test.jsonl`, its one run in this stage): 25 groups, with
+84 line queries, 53 traceback queries (21 groups) and 71 description queries (25 groups).
+
+| style | mode | Recall@10 [95% CI] | MRR@10 [95% CI] | Δ vs line: Recall@10 | Δ vs line: MRR@10 | p95 ms |
+|---|---|---|---|---|---|---|
+| line | keyword | 0.528 [0.357, 0.700] | 0.233 [0.130, 0.356] | | | 79 |
+| line | vector | 0.674 [0.522, 0.817] | 0.539 [0.399, 0.679] | | | 76 |
+| line | **hybrid** | **0.717 [0.578, 0.847]** | **0.568 [0.429, 0.706]** | | | 71 |
+| traceback | keyword | 0.232 [0.094, 0.400] | 0.139 [0.053, 0.240] | −0.374 [−0.551, −0.201] | −0.154 [−0.264, −0.070] | 584 |
+| traceback | vector | 0.333 [0.204, 0.474] | 0.327 [0.191, 0.475] | −0.361 [−0.559, −0.166] | −0.235 [−0.426, −0.052] | 552 |
+| traceback | **hybrid** | **0.374 [0.229, 0.524]** | **0.286 [0.150, 0.438]** | −0.378 [−0.577, −0.173] | −0.326 [−0.487, −0.173] | 526 |
+| description | keyword | 0.060 [0.014, 0.118] | 0.038 [0.004, 0.094] | −0.511 [−0.684, −0.340] | −0.201 [−0.303, −0.113] | 503 |
+| description | vector | 0.057 [0.013, 0.114] | 0.044 [0.004, 0.098] | −0.644 [−0.785, −0.493] | −0.535 [−0.674, −0.399] | 481 |
+| description | **hybrid** | **0.080 [0.013, 0.179]** | **0.072 [0.004, 0.160]** | −0.666 [−0.802, −0.520] | −0.534 [−0.671, −0.398] | 486 |
+
+Hybrid minus vector on test, paired per query: line R +0.043 [−0.078, 0.174], MRR +0.029
+[−0.091, 0.153]; traceback R +0.041 [−0.005, 0.101], MRR −0.041 [−0.125, 0.044]; description
+R +0.023 [0.000, 0.067], MRR +0.028 [−0.006, 0.074].
+
+**Dev and test agree** on the main findings:
+- a line scores about 0.72 Recall@10 in hybrid mode on both;
+- the order line > traceback > description holds on both;
+- every Δ against the line is significantly below 0 on both;
+- hybrid and vector are not significantly apart on either.
+
+**They differ in size:** on test, tracebacks (Recall@10 0.374 vs 0.513) and descriptions (0.080 vs
+0.159) fall further below the line. Their CIs overlap, as expected with about 25 groups per set.
+The two small subsets above (long tracebacks, descriptions with code) point in opposite directions
+on the two sets, so no conclusion rests on them.
 
 ## Roadmap (one implementation plan per stage)
 
