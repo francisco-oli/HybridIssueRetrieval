@@ -395,7 +395,7 @@ Difference from the `line` query of the same source issue, averaged per group:
 | description | vector | −0.549 [−0.701, −0.397] | −0.440 [−0.568, −0.316] |
 | description | hybrid | −0.539 [−0.687, −0.389] | −0.498 [−0.629, −0.367] |
 
-Hybrid minus vector, paired per query: line R −0.006 [−0.060, 0.047], MRR +0.021 [−0.043, 0.081];
+Hybrid minus vector (per-query differences averaged per group, CIs over groups): line R −0.006 [−0.060, 0.047], MRR +0.021 [−0.043, 0.081];
 traceback R −0.030 [−0.113, 0.054], MRR −0.086 [−0.207, 0.030]; description R −0.008
 [−0.108, 0.089], MRR −0.043 [−0.110, 0.006].
 
@@ -408,9 +408,10 @@ What the numbers do and don't show:
 - **A traceback does worse than its own error line,** with significant drops in every mode
   (hybrid MRR −0.245). 56 of the 67 tracebacks are 1,800 characters or shorter, so `search_text`
   searches them as typed, frames included. A likely cause is that the frames add words the
-  answers don't share: paths, user names, file names. Keyword search drops the most (Recall@10
-  0.254). That fits, because its 50 rarest words would be exactly such tokens, but it was not
-  measured. Tracebacks over 1,800 characters get cut to their exception lines, and the two sets
+  answers don't share: paths, user names, file names. Keyword search scores lowest on tracebacks
+  (Recall@10 0.254 dev, 0.232 test). That fits, because its 50 rarest words would be exactly such
+  tokens. But its drop from the line is not significantly larger than vector's (dev −0.127
+  [−0.319, 0.063], test −0.013 [−0.169, 0.167]), so the cause stays unmeasured. Tracebacks over 1,800 characters get cut to their exception lines, and the two sets
   disagree on them. On dev they do no better than shorter ones (hybrid Recall@10 0.284 vs 0.516,
   11 queries in 8 groups). On test they do much better (0.888 vs 0.208, 12 queries in 8 groups).
   Both subsets are too small to settle it, but on test this points at searching a short traceback
@@ -429,10 +430,33 @@ What the numbers do and don't show:
   below vector's.
 - **Latency:** traceback and description queries take about 0.5 s at p95 in every mode, against
   0.10–0.13 s for lines. That is within the 1 s paste budget. The 300 ms p95 budget was set for
-  line queries. Why vector mode is as slow as hybrid on long queries was not measured.
+  line queries. The three modes cost about the same, because every mode embeds the query
+  (`engine/search.py`) and `search_issues` builds both candidate lists before it filters by mode
+  (`db/004`). The keyword list's cost grows with the query's distinct words.
 - **Precision:** with 27–32 groups the CIs are about ±0.15, as expected. The gaps between styles
   are larger than that, so the order line > traceback > description holds. Smaller differences
   within one style don't show.
+- **Limits found in the final review** (counted on both sets):
+  - **Notebook tracebacks are missed.** IPython and Colab print the header without its colon
+    (`ModuleNotFoundError    Traceback (most recent call last)`), and the extractors look for the
+    colon. 27 of 182 sources (dev 14 of 98, test 13 of 84) have only such tracebacks. They get no
+    traceback query, and their frames stay in their description. So the traceback numbers describe
+    standard Python tracebacks only, and the description numbers include some frames. These 27 are
+    exactly the gap between recon's 147 traceback candidates and the 120 built. A TensorFlow DLL
+    error that nests a traceback inside its own message (`ImportError: Traceback (most recent call
+    last):`) leaks its inner frames into 4 test descriptions.
+  - **5 of 120 traceback queries end at a different error than their group's line** (dev qids 60,
+    152 and 222; test qids 30 and 185). Their body holds two errors, and the first traceback belongs
+    to the other one, so these queries are scored against the wrong answers.
+  - **A body the snapshot truncated can start inside a code fence.** That flips the fence pairing,
+    so code stays and prose goes. Seen once (test source 1141528699).
+
+How the extra numbers were computed: the subsets and the hybrid-minus-vector figures come from
+the run files through `group_scores`. For hybrid minus vector, `against` is the vector run of the
+same style. "Long" means over `FIT_CHARS` (1,800) characters. "Code signs" means a match of
+`\bimport \w|\bdef \w+\(|\w+ = \w+\(|File "`. In the run files, the headline numbers live
+under `groups`. The `recall@10` and `mrr@10` beside them come from `evaluate()`: they are
+query-weighted, with CIs over queries, and they are not the ones reported here.
 
 **Held-out test set** (the frozen `styles-test.jsonl`, its one run in this stage): 25 groups, with
 84 line queries, 53 traceback queries (21 groups) and 71 description queries (25 groups).
@@ -449,7 +473,7 @@ What the numbers do and don't show:
 | description | vector | 0.057 [0.013, 0.114] | 0.044 [0.004, 0.098] | −0.644 [−0.785, −0.493] | −0.535 [−0.674, −0.399] | 481 |
 | description | **hybrid** | **0.080 [0.013, 0.179]** | **0.072 [0.004, 0.160]** | −0.666 [−0.802, −0.520] | −0.534 [−0.671, −0.398] | 486 |
 
-Hybrid minus vector on test, paired per query: line R +0.043 [−0.078, 0.174], MRR +0.029
+Hybrid minus vector on test (per-query differences averaged per group): line R +0.043 [−0.078, 0.174], MRR +0.029
 [−0.091, 0.153]; traceback R +0.041 [−0.005, 0.101], MRR −0.041 [−0.125, 0.044]; description
 R +0.023 [0.000, 0.067], MRR +0.028 [−0.006, 0.074].
 
