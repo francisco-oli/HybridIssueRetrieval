@@ -1,7 +1,7 @@
 import pytest
 from engine.embed import embed_missing
-from engine.evaluation import (build_queries, description_query, dev_queries, evaluate, mask_error_line, mrr_at_k,
-                               recall_at_k, style_queries, traceback_query)
+from engine.evaluation import (build_queries, description_query, dev_queries, evaluate, evaluate_styles, group_scores,
+                               mask_error_line, mrr_at_k, recall_at_k, style_queries, traceback_query)
 from tests.helpers import add_issue
 
 @pytest.mark.parametrize("line, expected", [
@@ -156,3 +156,26 @@ def test_evaluate_excludes_source(conn):
     q = {"qid": 1, "query": "tokenizer crash", "relevant": [2]}
     assert evaluate(conn, [q], mode="keyword", k=1)["per_query"][0]["rr"] == 0.0  # issue 1 takes the only slot
     assert evaluate(conn, [{**q, "source": 1}], mode="keyword", k=1)["per_query"][0]["rr"] == 1.0
+
+QS = [{"qid": 1, "group": "g1", "style": "line", "source": 10}, {"qid": 2, "group": "g1", "style": "description", "source": 10},
+      {"qid": 3, "group": "g1", "style": "line", "source": 11}, {"qid": 4, "group": "g2", "style": "line", "source": 12},
+      {"qid": 5, "group": "g2", "style": "description", "source": 12}]
+
+def test_group_scores_average_within_groups():
+    line = [{"qid": 1, "rr": 1.0}, {"qid": 3, "rr": 0.0}, {"qid": 4, "rr": 1.0}]
+    assert group_scores(line, QS, "rr") == [0.5, 1.0]
+
+def test_group_scores_against_line_pairs_by_source():
+    line = [{"qid": 1, "rr": 1.0}, {"qid": 3, "rr": 0.0}, {"qid": 4, "rr": 1.0}]
+    desc = [{"qid": 2, "rr": 0.5}, {"qid": 5, "rr": 0.0}]
+    assert group_scores(desc, QS, "rr", against=line) == [-0.5, -1.0]
+
+def test_evaluate_styles_shape(conn):
+    add_issue(conn, 1, "tokenizer crash on load")
+    add_issue(conn, 2, "tokenizer crash")
+    embed_missing(conn)
+    qs = [{"qid": 1, "group": "g", "style": "line", "source": 1, "query": "tokenizer crash", "relevant": [2]},
+          {"qid": 2, "group": "g", "style": "description", "source": 1, "query": "tokenizer", "relevant": [2]}]
+    r = evaluate_styles(conn, qs, modes=("keyword",))
+    assert list(r) == ["line", "description"] and r["line"]["keyword"]["groups"]["n"] == 1
+    assert "vs_line" not in r["line"]["keyword"] and set(r["description"]["keyword"]["vs_line"]) == {"recall", "rr"}

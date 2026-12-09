@@ -148,3 +148,41 @@ def evaluate(conn, queries: list[dict], mode: str, k: int = 10, kw_norm: int | N
     return {f"recall@{k}": mean(recalls), f"recall@{k}_ci": list(bootstrap_ci(recalls)),
             f"mrr@{k}": mean(rrs), f"mrr@{k}_ci": list(bootstrap_ci(rrs)),
             "n": len(queries), "latency_ms": {"p50": float(p50), "p95": float(p95)}, "per_query": per_query}
+
+
+def group_scores(per_query: list[dict], queries: list[dict], metric: str,
+                 against: list[dict] | None = None) -> list[float]:
+    """One value per error group, in group order: the mean of `metric` over its queries (minus `against`'s, per source).
+
+    Queries from one group share their answers and rise and fall together, so error bars resample groups, not queries.
+    """
+    meta = {q["qid"]: q for q in queries}
+    line = {meta[p["qid"]]["source"]: p[metric] for p in against or []}
+    groups = defaultdict(list)
+    for p in per_query:
+        q = meta[p["qid"]]
+        groups[q["group"]].append(p[metric] - line[q["source"]] if against is not None else p[metric])
+    return [mean(values) for _, values in sorted(groups.items())]
+
+
+def _mean_ci(values: list[float]) -> tuple[float, list[float]]:
+    return mean(values), list(bootstrap_ci(values))
+
+
+def evaluate_styles(conn, queries: list[dict], k: int = 10, kw_norm: int | None = None,
+                    modes: tuple[str, ...] = ("keyword", "vector", "hybrid")) -> dict:
+    """evaluate() for each style and mode, plus error bars over groups and each style's paired difference from `line`."""
+    results = {}
+    for style in [s for s in STYLES if any(q["style"] == s for q in queries)]:
+        results[style] = {}
+        for mode in modes:
+            r = evaluate(conn, [q for q in queries if q["style"] == style], mode, k, kw_norm)
+            (r_mean, r_ci), (m_mean, m_ci) = (_mean_ci(group_scores(r["per_query"], queries, m)) for m in ("recall", "rr"))
+            r["groups"] = {"n": len({q["group"] for q in queries if q["style"] == style}),
+                           f"recall@{k}": r_mean, f"recall@{k}_ci": r_ci, f"mrr@{k}": m_mean, f"mrr@{k}_ci": m_ci}
+            if style != "line":  # every source issue has a line query, so each style pairs with it per source
+                line = results["line"][mode]["per_query"]
+                r["vs_line"] = {m: list(_mean_ci(group_scores(r["per_query"], queries, m, against=line)))
+                                for m in ("recall", "rr")}
+            results[style][mode] = r
+    return results
