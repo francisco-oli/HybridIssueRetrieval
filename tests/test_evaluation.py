@@ -147,3 +147,12 @@ def test_style_queries_reject_a_changed_corpus():
     rows = rows_for((1, "closed", ""), (2, "closed", ""))
     with pytest.raises(ValueError):
         style_queries(rows, [{"qid": 7, "query": GROUP, "relevant": [1]}], [])
+
+def test_evaluate_excludes_source(conn):
+    add_issue(conn, 1, "tokenizer crash")
+    add_issue(conn, 2, "tokenizer warning")
+    add_issue(conn, 3, "memory leak in dataloader")
+    embed_missing(conn)
+    q = {"qid": 1, "query": "tokenizer crash", "relevant": [2]}
+    assert evaluate(conn, [q], mode="keyword", k=1)["per_query"][0]["rr"] == 0.0  # issue 1 takes the only slot
+    assert evaluate(conn, [{**q, "source": 1}], mode="keyword", k=1)["per_query"][0]["rr"] == 1.0

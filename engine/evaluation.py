@@ -137,7 +137,9 @@ def evaluate(conn, queries: list[dict], mode: str, k: int = 10, kw_norm: int | N
     per_query, seconds = [], []
     for q in queries:
         start = time.perf_counter()
-        ranked = [hit.issue_id for hit in search(conn, q["query"], k, mode, kw_norm)]
+        source = q.get("source")  # the issue the query text came from: it would always find itself
+        hits = search(conn, q["query"], k + (source is not None), mode, kw_norm)
+        ranked = [hit.issue_id for hit in hits if hit.issue_id != source][:k]
         seconds.append(time.perf_counter() - start)
         per_query.append({"qid": q["qid"], "recall": recall_at_k(ranked, q["relevant"], k),
                           "rr": mrr_at_k(ranked, q["relevant"], k)})
