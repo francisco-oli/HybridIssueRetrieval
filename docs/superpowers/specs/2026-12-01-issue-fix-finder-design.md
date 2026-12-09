@@ -378,126 +378,133 @@ one test run. Results are added to this section, as in v1.1.
 - A right answer is still an issue with the same error line. A description query that finds an
   issue with the same symptoms but a different error line counts as a miss.
 
-**Results** (2026-12-09; run files `eval/runs/styles-dev-v1.1.json` and `eval/runs/styles-test-v1.1.json`).
+**Results** (2026-12-09; run files `eval/runs/styles-dev-v1.1-sets2.json` and
+`eval/runs/styles-test-v1.1-sets2.json`, on the rebuilt query files; see "Revision" below).
 
-The dev set has 32 groups: 98 line queries, 67 traceback queries (from 27 groups) and 72
+The dev set has 32 groups: 98 line queries, 78 traceback queries (from 29 groups) and 71
 description queries (from 30 groups). Scores are group-level means, with 95% CIs over groups:
 
 | style | mode | Recall@10 [95% CI] | MRR@10 [95% CI] | p95 ms |
 |---|---|---|---|---|
-| line | keyword | 0.552 [0.407, 0.698] | 0.336 [0.224, 0.457] | 134 |
-| line | vector | 0.719 [0.583, 0.842] | 0.590 [0.465, 0.710] | 112 |
-| line | **hybrid** | **0.713 [0.575, 0.840]** | **0.611 [0.483, 0.736]** | 100 |
-| traceback | keyword | 0.254 [0.112, 0.414] | 0.114 [0.043, 0.205] | 515 |
-| traceback | vector | 0.543 [0.382, 0.699] | 0.433 [0.291, 0.578] | 510 |
-| traceback | **hybrid** | **0.513 [0.343, 0.685]** | **0.347 [0.217, 0.492]** | 562 |
-| description | keyword | 0.089 [0.006, 0.189] | 0.024 [0.003, 0.053] | 494 |
-| description | vector | 0.167 [0.034, 0.300] | 0.131 [0.033, 0.249] | 520 |
-| description | **hybrid** | **0.159 [0.045, 0.286]** | **0.089 [0.015, 0.187]** | 525 |
+| line | keyword | 0.552 [0.407, 0.698] | 0.336 [0.224, 0.457] | 103 |
+| line | vector | 0.719 [0.583, 0.842] | 0.590 [0.465, 0.710] | 99 |
+| line | **hybrid** | **0.713 [0.575, 0.840]** | **0.611 [0.483, 0.736]** | 92 |
+| traceback | keyword | 0.291 [0.145, 0.448] | 0.130 [0.056, 0.220] | 567 |
+| traceback | vector | 0.570 [0.423, 0.710] | 0.481 [0.340, 0.621] | 540 |
+| traceback | **hybrid** | **0.533 [0.371, 0.693]** | **0.416 [0.279, 0.560]** | 522 |
+| description | keyword | 0.089 [0.006, 0.189] | 0.024 [0.003, 0.053] | 493 |
+| description | vector | 0.167 [0.034, 0.300] | 0.130 [0.031, 0.248] | 503 |
+| description | **hybrid** | **0.159 [0.047, 0.287]** | **0.089 [0.015, 0.187]** | 489 |
 
 Difference from the `line` query of the same source issue, averaged per group:
 
 | style | mode | ΔRecall@10 [95% CI] | ΔMRR@10 [95% CI] |
 |---|---|---|---|
-| traceback | keyword | −0.244 [−0.414, −0.080] | −0.232 [−0.361, −0.111] |
-| traceback | vector | −0.117 [−0.214, −0.037] | −0.080 [−0.163, −0.005] |
-| traceback | hybrid | −0.131 [−0.234, −0.043] | −0.245 [−0.367, −0.135] |
-| description | keyword | −0.421 [−0.577, −0.269] | −0.271 [−0.387, −0.165] |
-| description | vector | −0.549 [−0.701, −0.397] | −0.440 [−0.568, −0.316] |
-| description | hybrid | −0.539 [−0.687, −0.389] | −0.498 [−0.629, −0.367] |
+| traceback | keyword | −0.239 [−0.400, −0.083] | −0.220 [−0.336, −0.112] |
+| traceback | vector | −0.127 [−0.205, −0.058] | −0.085 [−0.177, 0.004] |
+| traceback | hybrid | −0.134 [−0.232, −0.050] | −0.199 [−0.289, −0.115] |
+| description | keyword | −0.420 [−0.577, −0.268] | −0.273 [−0.389, −0.166] |
+| description | vector | −0.550 [−0.702, −0.398] | −0.445 [−0.575, −0.321] |
+| description | hybrid | −0.539 [−0.687, −0.388] | −0.495 [−0.627, −0.365] |
 
-Hybrid minus vector (per-query differences averaged per group, CIs over groups): line R −0.006 [−0.060, 0.047], MRR +0.021 [−0.043, 0.081];
-traceback R −0.030 [−0.113, 0.054], MRR −0.086 [−0.207, 0.030]; description R −0.008
-[−0.108, 0.089], MRR −0.043 [−0.110, 0.006].
+Hybrid minus vector (per-query differences averaged per group, CIs over groups): line R −0.006
+[−0.060, 0.047], MRR +0.021 [−0.043, 0.081]; traceback R −0.037 [−0.134, 0.051], MRR −0.065
+[−0.192, 0.053]; description R −0.007 [−0.107, 0.093], MRR −0.041 [−0.108, 0.008].
 
-What the numbers do and don't show:
-- **A single error line was the easy case.** With its own issue excluded, a raw error line finds
-  another issue with the same error at hybrid Recall@10 0.713. On `dev.jsonl` the figure is 0.942,
-  where the answer is usually the issue the line came from. The two sets have different queries
-  and groups, so this is not a paired comparison. Still, it suggests how much of the old number
-  came from issues finding themselves.
-- **A traceback does worse than its own error line,** with significant drops in every mode
-  (hybrid MRR −0.245). 56 of the 67 tracebacks are 1,800 characters or shorter, so `search_text`
-  searches them as typed, frames included. A likely cause is that the frames add words the
-  answers don't share: paths, user names, file names. Keyword search scores lowest on tracebacks
-  (Recall@10 0.254 dev, 0.232 test). That fits, because its 50 rarest words would be exactly such
-  tokens. But its drop from the line is not significantly larger than vector's (dev −0.127
-  [−0.319, 0.063], test −0.013 [−0.169, 0.167]), so the cause stays unmeasured. Tracebacks over 1,800 characters get cut to their exception lines, and the two sets
-  disagree on them. On dev they do no better than shorter ones (hybrid Recall@10 0.284 vs 0.516,
-  11 queries in 8 groups). On test they do much better (0.888 vs 0.208, 12 queries in 8 groups).
-  Both subsets are too small to settle it, but on test this points at searching a short traceback
-  as typed as the weak step.
-- **Descriptions mostly fail:** hybrid Recall@10 0.159, which is −0.539 against the line. The
-  engine finds issues through their error text, and prose without that text rarely reaches the
-  same error group. The second known limit applies here: an issue with the same symptom under a
-  different error line counts as a miss, and this eval can't say how often that happens.
-- **Unfenced code in descriptions** (24 of 72 dev queries and 25 of 71 test queries; the build
-  keeps it, because only fenced code is removed). Its effect is inconclusive. On dev, those queries
-  score lower than prose only (hybrid Recall@10 0.051 in 10 groups vs 0.174 in 25). On test they
-  score higher (0.200 in 10 groups vs 0.061 in 22). Pure prose does no better than the description
-  numbers above, and on test it does worse.
-- **Hybrid vs vector:** no style shows a significant difference, so the keyword half adds nothing
-  measurable for any input style (open finding 2 of v1.1). On tracebacks, hybrid's MRR leans
-  below vector's.
-- **Latency:** traceback and description queries take about 0.5 s at p95 in every mode, against
-  0.10–0.13 s for lines. That is within the 1 s paste budget. The 300 ms p95 budget was set for
-  line queries. The three modes cost about the same, because every mode embeds the query
-  (`engine/search.py`) and `search_issues` builds both candidate lists before it filters by mode
-  (`db/004`). The keyword list's cost grows with the query's distinct words.
-- **Precision:** with 27–32 groups the CIs are about ±0.15, as expected. The gaps between styles
-  are larger than that, so the order line > traceback > description holds. Smaller differences
-  within one style don't show.
-- **Limits found in the final review** (counted on both sets):
-  - **Notebook tracebacks are missed.** IPython and Colab print the header without its colon
-    (`ModuleNotFoundError    Traceback (most recent call last)`), and the extractors look for the
-    colon. 27 of 182 sources (dev 14 of 98, test 13 of 84) have only such tracebacks. They get no
-    traceback query, and their frames stay in their description. So the traceback numbers describe
-    standard Python tracebacks only, and the description numbers include some frames. These 27 are
-    exactly the gap between recon's 147 traceback candidates and the 120 built. A TensorFlow DLL
-    error that nests a traceback inside its own message (`ImportError: Traceback (most recent call
-    last):`) leaks its inner frames into 4 test descriptions.
-  - **5 of 120 traceback queries end at a different error than their group's line** (dev qids 60,
-    152 and 222; test qids 30 and 185). Their body holds two errors, and the first traceback belongs
-    to the other one, so these queries are scored against the wrong answers.
-  - **A body the snapshot truncated can start inside a code fence.** That flips the fence pairing,
-    so code stays and prose goes. Seen once (test source 1141528699).
-
-How the extra numbers were computed: the subsets and the hybrid-minus-vector figures come from
-the run files through `group_scores`. For hybrid minus vector, `against` is the vector run of the
-same style. "Long" means over `FIT_CHARS` (1,800) characters. "Code signs" means a match of
-`\bimport \w|\bdef \w+\(|\w+ = \w+\(|File "`. In the run files, the headline numbers live
-under `groups`. The `recall@10` and `mrr@10` beside them come from `evaluate()`: they are
-query-weighted, with CIs over queries, and they are not the ones reported here.
-
-**Held-out test set** (the frozen `styles-test.jsonl`, its one run in this stage): 25 groups, with
-84 line queries, 53 traceback queries (21 groups) and 71 description queries (25 groups).
+**Held-out test set** (the rebuilt `styles-test.jsonl`; its second run, see "Revision"): 25 groups,
+with 84 line queries, 65 traceback queries (24 groups) and 69 description queries (25 groups).
 
 | style | mode | Recall@10 [95% CI] | MRR@10 [95% CI] | Δ vs line: Recall@10 | Δ vs line: MRR@10 | p95 ms |
 |---|---|---|---|---|---|---|
-| line | keyword | 0.528 [0.357, 0.700] | 0.233 [0.130, 0.356] | | | 79 |
-| line | vector | 0.674 [0.522, 0.817] | 0.539 [0.399, 0.679] | | | 76 |
-| line | **hybrid** | **0.717 [0.578, 0.847]** | **0.568 [0.429, 0.706]** | | | 71 |
-| traceback | keyword | 0.232 [0.094, 0.400] | 0.139 [0.053, 0.240] | −0.374 [−0.551, −0.201] | −0.154 [−0.264, −0.070] | 584 |
-| traceback | vector | 0.333 [0.204, 0.474] | 0.327 [0.191, 0.475] | −0.361 [−0.559, −0.166] | −0.235 [−0.426, −0.052] | 552 |
-| traceback | **hybrid** | **0.374 [0.229, 0.524]** | **0.286 [0.150, 0.438]** | −0.378 [−0.577, −0.173] | −0.326 [−0.487, −0.173] | 526 |
-| description | keyword | 0.060 [0.014, 0.118] | 0.038 [0.004, 0.094] | −0.511 [−0.684, −0.340] | −0.201 [−0.303, −0.113] | 503 |
-| description | vector | 0.057 [0.013, 0.114] | 0.044 [0.004, 0.098] | −0.644 [−0.785, −0.493] | −0.535 [−0.674, −0.399] | 481 |
-| description | **hybrid** | **0.080 [0.013, 0.179]** | **0.072 [0.004, 0.160]** | −0.666 [−0.802, −0.520] | −0.534 [−0.671, −0.398] | 486 |
+| line | keyword | 0.528 [0.357, 0.700] | 0.233 [0.130, 0.356] | | | 69 |
+| line | vector | 0.674 [0.522, 0.817] | 0.539 [0.399, 0.679] | | | 63 |
+| line | **hybrid** | **0.717 [0.578, 0.847]** | **0.568 [0.429, 0.706]** | | | 64 |
+| traceback | keyword | 0.215 [0.090, 0.360] | 0.121 [0.051, 0.201] | −0.294 [−0.452, −0.150] | −0.131 [−0.232, −0.051] | 526 |
+| traceback | vector | 0.394 [0.255, 0.536] | 0.362 [0.226, 0.510] | −0.265 [−0.435, −0.109] | −0.179 [−0.317, −0.051] | 508 |
+| traceback | **hybrid** | **0.429 [0.283, 0.580]** | **0.316 [0.181, 0.462]** | −0.282 [−0.445, −0.122] | −0.239 [−0.386, −0.102] | 560 |
+| description | keyword | 0.052 [0.012, 0.105] | 0.019 [0.004, 0.039] | −0.518 [−0.689, −0.346] | −0.219 [−0.334, −0.122] | 491 |
+| description | vector | 0.050 [0.010, 0.103] | 0.034 [0.004, 0.081] | −0.652 [−0.792, −0.502] | −0.545 [−0.685, −0.406] | 485 |
+| description | **hybrid** | **0.076 [0.012, 0.172]** | **0.061 [0.004, 0.132]** | −0.691 [−0.826, −0.545] | −0.549 [−0.681, −0.417] | 494 |
 
-Hybrid minus vector on test (per-query differences averaged per group): line R +0.043 [−0.078, 0.174], MRR +0.029
-[−0.091, 0.153]; traceback R +0.041 [−0.005, 0.101], MRR −0.041 [−0.125, 0.044]; description
-R +0.023 [0.000, 0.067], MRR +0.028 [−0.006, 0.074].
+Hybrid minus vector on test (per-query differences averaged per group): line R +0.043 [−0.078,
+0.174], MRR +0.029 [−0.091, 0.153]; traceback R +0.035 [−0.002, 0.086], MRR −0.046 [−0.119,
+0.026]; description R +0.026 [0.000, 0.071], MRR +0.026 [−0.006, 0.069].
 
-**Dev and test agree** on the main findings:
-- a line scores about 0.72 Recall@10 in hybrid mode on both;
-- the order line > traceback > description holds on both;
-- every Δ against the line is significantly below 0 on both;
-- hybrid and vector are not significantly apart on either.
+What the numbers do and don't show:
+- **A single error line was the easy case.** With its own issue excluded, a raw error line finds
+  another issue with the same error at hybrid Recall@10 0.713 on dev and 0.717 on test. On
+  `dev.jsonl` the figure is 0.942, where the answer is usually the issue the line came from. The
+  sets have different queries and groups, so this is not a paired comparison. Still, it suggests
+  how much of the old number came from issues finding themselves.
+- **A traceback does worse than its own error line,** significantly on both sets in every mode, on
+  recall and on MRR. The one exception is vector MRR on dev, whose CI just crosses 0. Hybrid Recall@10 drops by 0.134 on dev
+  and 0.282 on test. Most tracebacks (67 of 78 on dev, 51 of 65 on test) are 1,800 characters or
+  shorter, so `search_text` searches them as typed, frames included. A likely cause is that the
+  frames add words the answers don't share: paths, user names, file names. Keyword search scores
+  lowest on tracebacks (Recall@10 0.291 on dev, 0.215 on test). That fits, because its 50 rarest
+  words would be exactly such tokens. But its drop from the line is not significantly larger than
+  vector's (dev −0.112 [−0.299, 0.071], test −0.029 [−0.159, 0.115]), so the cause stays
+  unmeasured.
+- **Long tracebacks** (over 1,800 characters, cut to their exception lines) are where the sets
+  disagree. On dev they score below the shorter ones (hybrid Recall@10 0.338 vs 0.530, 11 queries
+  in 9 groups). On test they score far above them (0.901 vs 0.276, 14 queries in 9 groups). Both
+  subsets are too small to settle it, but on test this points at searching a short traceback as
+  typed as the weak step.
+- **Descriptions mostly fail:** hybrid Recall@10 0.159 on dev and 0.076 on test, 0.54–0.69 below
+  the line. The engine finds issues through their error text, and prose without that text rarely
+  reaches the same error group. The second known limit applies here: an issue with the same symptom
+  under a different error line counts as a miss, and this eval can't say how often that happens.
+- **Unfenced code in descriptions** (21 of 71 dev queries and 21 of 69 test queries; the build
+  keeps it, because only fenced code is removed). Its effect is inconclusive. On dev, those queries
+  score lower than prose only (hybrid Recall@10 0.050 in 10 groups vs 0.174 in 25). On test they
+  score higher (0.174 in 10 groups vs 0.078 in 22).
+- **Hybrid vs vector:** no style shows a significant difference on either set, so the keyword half
+  adds nothing measurable for any input style (open finding 2 of v1.1).
+- **Latency:** traceback and description queries take about 0.5 s at p95 in every mode, against
+  about 0.1 s for lines. That is within the 1 s paste budget. The 300 ms p95 budget was set for
+  line queries. The three modes cost about the same, because every mode embeds the query
+  (`engine/search.py`) and `search_issues` builds both candidate lists before it filters by mode
+  (`db/004`). The keyword list's cost grows with the query's distinct words.
+- **Dev and test agree** on the main findings:
+  - a line scores about 0.72 Recall@10 in hybrid mode on both;
+  - the order line > traceback > description holds on both;
+  - every Δ against the line is below 0 on both, significantly in all but one case;
+  - hybrid and vector are not significantly apart on either.
 
-**They differ in size:** on test, tracebacks (Recall@10 0.374 vs 0.513) and descriptions (0.080 vs
-0.159) fall further below the line. Their CIs overlap, as expected with about 25 groups per set.
-The two small subsets above (long tracebacks, descriptions with code) point in opposite directions
-on the two sets, so no conclusion rests on them.
+  **They differ in size:** on test, tracebacks and descriptions fall further below the line. Their
+  CIs overlap, as expected with about 25–30 groups per set.
+- **Precision:** with 24–32 groups the CIs are about ±0.15. The gaps between styles are larger than
+  that, so the order line > traceback > description holds. Smaller differences within one style
+  don't show.
+- **Remaining limits:**
+  - 4 sources hold a traceback that belongs to another error than their group's, so they get no
+    traceback query.
+  - A body the snapshot truncated can start inside a code fence. That flips the fence pairing, so
+    code stays and prose goes. Seen once (test source 1141528699).
+  - Partial frames pasted without a header stay in descriptions.
+
+**Revision (2026-12-09).** The final review found two problems in the first query files.
+- Notebook tracebacks were missed. IPython and Colab print the header without its colon, so 27 of
+  182 sources (dev 14, test 13) got no traceback query, and their frames could stay in their
+  description.
+- 5 of 120 traceback queries ended at a different error than their group's.
+
+The user chose to fix the extractor and rebuild both files (the `traceback` rule above), so the test
+set ran a second time. That fixed the measurement, not retrieval. The rebuild added 33 notebook and
+nested tracebacks and left no traceback without its group's error.
+
+The first runs (`styles-{dev,test}-v1.1.json`, files as of commit 189413a) gave hybrid Recall@10:
+- tracebacks: 0.513 on dev and 0.374 on test (now 0.533 and 0.429);
+- descriptions: 0.159 on dev (unchanged) and 0.080 on test (now 0.076).
+
+No conclusion changed.
+
+How the extra numbers were computed: the subsets and the hybrid-minus-vector figures come from the
+run files through `group_scores`. For hybrid minus vector, `against` is the vector run of the same
+style. "Long" means over `FIT_CHARS` (1,800) characters. "Code signs" means a match of
+`\bimport \w|\bdef \w+\(|\w+ = \w+\(|File "`. In the run files, the headline numbers live under
+`groups`. The `recall@10` and `mrr@10` beside them come from `evaluate()`: they are query-weighted,
+with CIs over queries, and they are not the ones reported here.
 
 ## Roadmap (one implementation plan per stage)
 
