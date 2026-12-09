@@ -1,7 +1,7 @@
 import pytest
 from engine.embed import embed_missing
 from engine.evaluation import (build_queries, description_query, dev_queries, evaluate, mask_error_line, mrr_at_k,
-                               recall_at_k, traceback_query)
+                               recall_at_k, style_queries, traceback_query)
 from tests.helpers import add_issue
 
 @pytest.mark.parametrize("line, expected", [
@@ -119,3 +119,31 @@ def test_description_unclosed_fence():
 
 def test_description_query_short_is_none():
     assert description_query("It crashes:\n" + TB) is None
+
+LINE = "KeyError: 'a' while indexing the dataframe"
+GROUP = "KeyError: '' while indexing the dataframe"
+
+def rows_for(*members):  # (issue_id, state, body); every body holds LINE
+    return [(i, s, b + "\n" + LINE, LINE) for i, s, b in members]
+
+def test_style_queries_answers_exclude_source():
+    rows = rows_for((1, "closed", PROSE), (2, "closed", ""), (3, "open", TB))
+    dev, test = style_queries(rows, [{"qid": 1, "query": GROUP, "relevant": [1, 2]}], [])
+    assert test == []
+    assert [(q["source"], q["style"], q["relevant"]) for q in dev] == [
+        (1, "line", [2]), (1, "description", [2]), (2, "line", [1]), (3, "line", [1, 2]), (3, "traceback", [1, 2])]
+    assert [q["qid"] for q in dev] == [1, 2, 3, 4, 5] and {q["group"] for q in dev} == {GROUP}
+
+def test_style_queries_skip_lone_closed_source():
+    rows = rows_for((1, "closed", PROSE))
+    assert style_queries(rows, [], [{"qid": 1, "query": GROUP, "relevant": [1]}]) == ([], [])
+
+def test_style_queries_line_is_stripped():
+    rows = [(1, "open", LINE + "\r\n", LINE + "\r"), (2, "closed", LINE, LINE)]
+    dev, _ = style_queries(rows, [{"qid": 1, "query": GROUP, "relevant": [2]}], [])
+    assert dev[0]["query"] == LINE
+
+def test_style_queries_reject_a_changed_corpus():
+    rows = rows_for((1, "closed", ""), (2, "closed", ""))
+    with pytest.raises(ValueError):
+        style_queries(rows, [{"qid": 7, "query": GROUP, "relevant": [1]}], [])

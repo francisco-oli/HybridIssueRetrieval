@@ -78,6 +78,33 @@ def dev_queries(rows: list[tuple[int, str]], frozen: list[dict]) -> list[dict]:
     return [{"qid": i, "query": masked, "relevant": ids} for i, (masked, ids) in enumerate(rest, start=1)]
 
 
+STYLES = ("line", "traceback", "description")
+
+
+def style_queries(rows: list[tuple[int, str, str, str]], dev: list[dict],
+                  test: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Each issue A in a dev/test group, searched as a line, a traceback and a description; answers: the group minus A."""
+    members = defaultdict(list)
+    for issue_id, state, body, line in sorted(rows):
+        members[mask_error_line(line)].append((issue_id, state, body, line))
+    out = []
+    for entries in (dev, test):
+        queries = []
+        for entry in sorted(entries, key=lambda e: e["query"]):
+            group = members.get(entry["query"], [])
+            if sorted(i for i, state, _, _ in group if state == "closed") != entry["relevant"]:
+                raise ValueError(f"query {entry['qid']} no longer matches its group: {entry['query']!r}")
+            for issue_id, _, body, line in group:
+                relevant = [r for r in entry["relevant"] if r != issue_id]
+                if not relevant:  # A was the group's only closed issue: nothing else can answer it
+                    continue
+                texts = {"line": line.strip(), "traceback": traceback_query(body), "description": description_query(body)}
+                queries += [{"group": entry["query"], "style": s, "source": issue_id, "query": texts[s],
+                             "relevant": relevant} for s in STYLES if texts[s]]
+        out.append([{"qid": i, **q} for i, q in enumerate(queries, start=1)])
+    return out[0], out[1]
+
+
 def recall_at_k(ranked: list[int], relevant: list[int], k: int = 10) -> float:
     return len(set(ranked[:k]) & set(relevant)) / len(relevant)
 
