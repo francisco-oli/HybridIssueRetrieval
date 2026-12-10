@@ -1,10 +1,13 @@
-"""Hybrid search from Python: embed the query, call search_issues (SQL), add the fields people read."""
-from dataclasses import dataclass
+"""Hybrid search from Python: embed the query, call search_issues (SQL), add the fields people read; rerank on top."""
+from dataclasses import dataclass, replace
 
 from pgvector.psycopg import register_vector
 
-from engine.embed import embed_query
-from engine.errors import search_text
+from engine.embed import embed_query, issue_text
+from engine.errors import error_lines, search_text
+from engine.rerank import rerank
+
+RERANK_DEPTH = 100  # the whole hybrid list: search_issues' keyword top 50 plus its vector top 50
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,8 @@ class Hit:
 
 
 def search(conn, query: str, k: int = 10, mode: str = "hybrid", kw_norm: int | None = None) -> list[Hit]:
+    if mode == "rerank":
+        return _rerank(conn, query, k, kw_norm)
     register_vector(conn)
     # A pasted trace is searched by its exception lines: the embedding keeps them, and a 10k-char paste stays fast.
     text = search_text(query)
@@ -36,3 +41,19 @@ def search(conn, query: str, k: int = 10, mode: str = "hybrid", kw_norm: int | N
         "ORDER BY s.score DESC, s.issue_id",  # a JOIN may reorder rows, so sort again
         args).fetchall()
     return [Hit(*row) for row in rows]
+
+
+def _rerank(conn, query: str, k: int, kw_norm: int | None) -> list[Hit]:
+    """The hybrid list re-sorted by the cross-encoder, which reads the input's exception lines and each issue's passage.
+
+    The reranker's query comes from error_lines, not search_text, so it doesn't depend on how the search text is chosen.
+    Input without exception lines (a description) keeps the hybrid order: reranking it made it worse in the sweep.
+    """
+    lines = error_lines(query)
+    hits = search(conn, query, RERANK_DEPTH if lines else k, "hybrid", kw_norm)
+    if not lines or not hits:
+        return hits
+    passages = {i: issue_text(title, body) for i, title, body in conn.execute(
+        "SELECT issue_id, title, body FROM issues WHERE issue_id = ANY(%s)", [[h.issue_id for h in hits]])}
+    order = rerank("\n".join(lines), [passages[h.issue_id] for h in hits])
+    return [replace(hits[i], score=score) for i, score in order][:k]

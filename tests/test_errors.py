@@ -40,9 +40,17 @@ def test_eval_queries_unchanged():
             q = json.loads(line)["query"]
             assert search_text(q) == q
 
-def test_short_input_searched_as_typed():
-    text = ("I'm fine-tuning BERT on an M1 Mac. After upgrading transformers to 4.30 training crashes with:\n\n"
-            "RuntimeError: MPS backend out of memory (MPS allocated: 18.00 GB)\n\nIt worked fine on 4.29.")
+MIXED = ("I'm fine-tuning BERT on an M1 Mac. After upgrading transformers to 4.30 training crashes with:\n\n"
+         "RuntimeError: MPS backend out of memory (MPS allocated: 18.00 GB)\n\nIt worked fine on 4.29.")
+
+def test_input_with_error_searched_by_its_lines():  # revises option B: the prose around the line is dropped
+    assert search_text(MIXED) == "RuntimeError: MPS backend out of memory (MPS allocated: 18.00 GB)"
+
+def test_short_traceback_searched_by_its_lines():
+    assert search_text(TRACE) == FINAL
+
+def test_input_without_error_searched_as_typed():  # passes already: pins the fallback
+    text = "My training job dies after the first epoch on two GPUs, and nothing is printed."
     assert search_text(text) == text
 
 def test_blank_line_runs_stay_fast():

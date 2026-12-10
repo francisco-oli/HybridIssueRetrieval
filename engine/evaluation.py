@@ -183,6 +183,16 @@ def _mean_ci(values: list[float]) -> tuple[float, list[float]]:
     return mean(values), list(bootstrap_ci(values))
 
 
+def style_delta(new: list[dict], base: list[dict], queries: list[dict]) -> dict:
+    """Change of recall and rr from `base` to `new` on one style's queries: per query, averaged per group, CIs over groups.
+
+    Within one style each source issue has exactly one query, so pairing by source (group_scores) pairs by query.
+    """
+    if {p["qid"] for p in new} != {p["qid"] for p in base}:
+        raise ValueError("the two runs cover different queries; compare runs on the same eval set")
+    return {m: list(_mean_ci(group_scores(new, queries, m, against=base))) for m in ("recall", "rr")}
+
+
 def evaluate_styles(conn, queries: list[dict], k: int = 10, kw_norm: int | None = None,
                     modes: tuple[str, ...] = ("keyword", "vector", "hybrid")) -> dict:
     """evaluate() for each style and mode, plus error bars over groups and each style's paired difference from `line`."""

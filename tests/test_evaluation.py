@@ -206,3 +206,32 @@ def test_nested_traceback_runs_to_the_inner_error():
     group = mask_error_line("ImportError: Traceback (most recent call last):")  # TF's first error line
     assert traceback_query(NESTED, group).endswith("could not be found.")
     assert "pywrap_internal" not in description_query(PROSE + "\n" + NESTED)
+
+from engine.evaluation import style_delta
+
+def test_style_delta_pairs_by_query_and_averages_per_group():
+    base = [{"qid": 1, "recall": 0.0, "rr": 0.0}, {"qid": 3, "recall": 1.0, "rr": 1.0}, {"qid": 4, "recall": 0.0, "rr": 0.0}]
+    new = [{"qid": 1, "recall": 1.0, "rr": 0.5}, {"qid": 3, "recall": 1.0, "rr": 1.0}, {"qid": 4, "recall": 1.0, "rr": 1.0}]
+    d = style_delta(new, base, QS)
+    assert d["recall"][0] == 0.75 and d["rr"][0] == 0.625  # g1: (1 + 0)/2 and (0.5 + 0)/2; g2: 1 and 1
+    assert set(d) == {"recall", "rr"} and len(d["recall"][1]) == 2
+
+def test_style_delta_rejects_different_queries():
+    with pytest.raises(ValueError):
+        style_delta([{"qid": 1, "recall": 1.0, "rr": 1.0}], [{"qid": 3, "recall": 1.0, "rr": 1.0}], QS)
+
+import engine.search
+from engine.search import search
+
+def test_evaluate_rerank_drops_source_after_reranking(conn, monkeypatch):
+    add_issue(conn, 1, "RuntimeError: CUDA out of memory when training")
+    add_issue(conn, 2, "GPU crash", body="RuntimeError: CUDA out of memory")
+    add_issue(conn, 3, "read_csv UnicodeDecodeError")
+    embed_missing(conn)
+    # The source holds its own query line, so a reranker puts it first; the real model doesn't on this fixture.
+    rank = {"RuntimeError: CUDA out of memory when training": 2.0, "GPU crash": 1.0}
+    monkeypatch.setattr(engine.search, "rerank", lambda query, passages: sorted(
+        ((i, rank.get(p.split("\n")[0], 0.0)) for i, p in enumerate(passages)), key=lambda t: -t[1]))
+    q = {"qid": 1, "query": "RuntimeError: CUDA out of memory", "relevant": [2], "source": 1}
+    assert search(conn, q["query"], k=1, mode="rerank")[0].issue_id == 1  # precondition: the source is on top
+    assert evaluate(conn, [q], mode="rerank", k=1)["per_query"][0]["rr"] == 1.0
