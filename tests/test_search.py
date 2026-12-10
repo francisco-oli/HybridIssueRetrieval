@@ -34,3 +34,35 @@ def test_cli_reads_stdin(conn):
 def test_search_passes_kw_norm(conn):
     seed(conn)
     assert [h.issue_id for h in search(conn, "CUDA out of memory", k=1, mode="keyword", kw_norm=2)] == [1]
+
+import pytest
+import engine.search
+from engine.embed import issue_text
+
+TRACE = 'Traceback (most recent call last):\n  File "train.py", line 3, in <module>\n    model.cuda()\nRuntimeError: CUDA out of memory\n'
+
+def test_rerank_mode_reads_exception_lines_and_reorders(conn, monkeypatch):
+    seed(conn)
+    calls = []
+    def fake(query, passages):
+        calls.append((query, passages))
+        return [(1, 5.0), (0, 1.0)]
+    monkeypatch.setattr(engine.search, "rerank", fake)
+    hybrid = search(conn, TRACE, k=10)
+    hits = search(conn, TRACE, k=1, mode="rerank")
+    assert calls == [("RuntimeError: CUDA out of memory", [issue_text(h.title, "") for h in hybrid])]
+    assert [h.issue_id for h in hits] == [hybrid[1].issue_id]
+    assert hits[0].score == 5.0 and hits[0].vec_rank == hybrid[1].vec_rank
+
+def test_rerank_mode_without_exception_lines_is_hybrid(conn, monkeypatch):
+    seed(conn)
+    monkeypatch.setattr(engine.search, "rerank", lambda q, p: pytest.fail("reranked input with no exception line"))
+    q = "training dies after the first epoch on two GPUs"
+    assert search(conn, q, mode="rerank") == search(conn, q, mode="hybrid")
+
+def test_rerank_mode_real_model(conn):
+    seed(conn)
+    assert [h.issue_id for h in search(conn, TRACE, k=1, mode="rerank")] == [1]
+
+def test_rerank_mode_empty_corpus(conn):
+    assert search(conn, TRACE, mode="rerank") == []

@@ -219,3 +219,11 @@ def test_style_delta_pairs_by_query_and_averages_per_group():
 def test_style_delta_rejects_different_queries():
     with pytest.raises(ValueError):
         style_delta([{"qid": 1, "recall": 1.0, "rr": 1.0}], [{"qid": 3, "recall": 1.0, "rr": 1.0}], QS)
+
+def test_evaluate_rerank_drops_source_after_reranking(conn):
+    add_issue(conn, 1, "RuntimeError: CUDA out of memory when training")
+    add_issue(conn, 2, "GPU crash", body="RuntimeError: CUDA out of memory")
+    add_issue(conn, 3, "read_csv UnicodeDecodeError")
+    embed_missing(conn)
+    q = {"qid": 1, "query": "RuntimeError: CUDA out of memory", "relevant": [2], "source": 1}
+    assert evaluate(conn, [q], mode="rerank", k=1)["per_query"][0]["rr"] == 1.0

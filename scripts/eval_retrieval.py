@@ -1,4 +1,4 @@
-"""Score keyword, vector and hybrid search on an eval set; prints a table, writes eval/runs/{set}-{name}.json.
+"""Score keyword, vector, hybrid and rerank search on an eval set; prints a table, writes eval/runs/{set}-{name}.json.
 
 Run from the project folder, with the database up:
     set -a && . ./.env && set +a
@@ -16,11 +16,12 @@ import psycopg
 
 from engine.embed import MODEL_NAME, embed_query
 from engine.evaluation import evaluate, evaluate_styles, paired_delta, style_delta
+from engine.rerank import rerank
 
 SETS = {"dev": Path("eval/dev.jsonl"), "test": Path("eval/queries.jsonl"),
         "styles-dev": Path("eval/styles-dev.jsonl"), "styles-test": Path("eval/styles-test.jsonl")}
 RUNS = Path("eval/runs")
-MODES = ("keyword", "vector", "hybrid")
+MODES = ("keyword", "vector", "hybrid", "rerank")
 K = 10
 
 
@@ -44,7 +45,8 @@ def main():
                                "WHERE e.issue_id IS NULL").fetchone()[0]
         if missing:  # mid re-embed, a run would silently score a half-built index
             sys.exit(f"{missing} issues have no embedding; run scripts.embed_issues first")
-        embed_query("warm up")  # load the model now, so the first query's latency doesn't include it
+        embed_query("warm up")  # load the models now, so the first query's latency doesn't include them
+        rerank("warm up", ["warm up"])
         results = (evaluate_styles(conn, queries, K, args.kw_norm, MODES) if styles
                    else {mode: evaluate(conn, queries, mode, K, args.kw_norm) for mode in MODES})
     RUNS.mkdir(exist_ok=True)
@@ -62,12 +64,18 @@ def main():
               f"| {m['latency_ms']['p50']:.0f} | {m['latency_ms']['p95']:.0f} |")
     if base:
         print(f"\nagainst {args.set}-{args.against}\n")
-        print(f"| mode | Δrecall@{K} [95% CI] | Δmrr@{K} [95% CI] |\n|---|---|---|")
-        for mode in [m for m in results if m in base]:  # an older run may lack a newer mode
-            dr, dm = (paired_delta(base[mode]["per_query"], results[mode]["per_query"], metric)
-                      for metric in ("recall", "rr"))
-            print(f"| {mode} | {dr[0]:+.3f} {interval(dr[1])} | {dm[0]:+.3f} {interval(dm[1])} |")
+        # an older run may lack a newer mode
+        print_mode_deltas({mode: (base[mode], results[mode]) for mode in results if mode in base})
+    if {"hybrid", "rerank"} <= results.keys():
+        print("\nrerank minus hybrid, within this run\n")
+        print_mode_deltas({"rerank": (results["hybrid"], results["rerank"])})
 
+
+def print_mode_deltas(pairs: dict):
+    print(f"| mode | Δrecall@{K} [95% CI] | Δmrr@{K} [95% CI] |\n|---|---|---|")
+    for mode, (old, new) in pairs.items():
+        dr, dm = (paired_delta(old["per_query"], new["per_query"], metric) for metric in ("recall", "rr"))
+        print(f"| {mode} | {dr[0]:+.3f} {interval(dr[1])} | {dm[0]:+.3f} {interval(dm[1])} |")
 
 
 def print_styles(results: dict, queries: list[dict], base: dict | None, base_name: str):
@@ -85,6 +93,11 @@ def print_styles(results: dict, queries: list[dict], base: dict | None, base_nam
         print(f"\nagainst {base_name}: per source issue, averaged per group, CIs over groups\n")
         print_style_deltas({s: {m: style_delta(results[s][m]["per_query"], base[s][m]["per_query"], queries)
                                 for m in results[s] if m in base.get(s, {})} for s in results})
+    within = {s: {"rerank": style_delta(by_mode["rerank"]["per_query"], by_mode["hybrid"]["per_query"], queries)}
+              for s, by_mode in results.items() if {"hybrid", "rerank"} <= by_mode.keys()}
+    if within:
+        print("\nrerank minus hybrid, within this run: per source issue, averaged per group, CIs over groups\n")
+        print_style_deltas(within)
 
 
 def print_style_deltas(deltas: dict):

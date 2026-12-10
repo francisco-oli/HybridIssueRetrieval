@@ -18,7 +18,7 @@ def main():
     parser = argparse.ArgumentParser(description="Search the ML issues for an error.")
     parser.add_argument("query", help="the error text, or - to read it from stdin")
     parser.add_argument("--k", type=int, default=10, help="how many results (default 10)")
-    parser.add_argument("--mode", default="hybrid", choices=["keyword", "vector", "hybrid"])
+    parser.add_argument("--mode", default="hybrid", choices=["keyword", "vector", "hybrid", "rerank"])
     args = parser.parse_args()
     query = sys.stdin.read() if args.query == "-" else args.query
     with psycopg.connect() as conn:
