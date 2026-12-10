@@ -220,10 +220,18 @@ def test_style_delta_rejects_different_queries():
     with pytest.raises(ValueError):
         style_delta([{"qid": 1, "recall": 1.0, "rr": 1.0}], [{"qid": 3, "recall": 1.0, "rr": 1.0}], QS)
 
-def test_evaluate_rerank_drops_source_after_reranking(conn):
+import engine.search
+from engine.search import search
+
+def test_evaluate_rerank_drops_source_after_reranking(conn, monkeypatch):
     add_issue(conn, 1, "RuntimeError: CUDA out of memory when training")
     add_issue(conn, 2, "GPU crash", body="RuntimeError: CUDA out of memory")
     add_issue(conn, 3, "read_csv UnicodeDecodeError")
     embed_missing(conn)
+    # The source holds its own query line, so a reranker puts it first; the real model doesn't on this fixture.
+    rank = {"RuntimeError: CUDA out of memory when training": 2.0, "GPU crash": 1.0}
+    monkeypatch.setattr(engine.search, "rerank", lambda query, passages: sorted(
+        ((i, rank.get(p.split("\n")[0], 0.0)) for i, p in enumerate(passages)), key=lambda t: -t[1]))
     q = {"qid": 1, "query": "RuntimeError: CUDA out of memory", "relevant": [2], "source": 1}
+    assert search(conn, q["query"], k=1, mode="rerank")[0].issue_id == 1  # precondition: the source is on top
     assert evaluate(conn, [q], mode="rerank", k=1)["per_query"][0]["rr"] == 1.0
