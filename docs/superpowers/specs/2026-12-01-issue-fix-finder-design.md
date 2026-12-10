@@ -660,6 +660,21 @@ Results are added to this section, as in v1.1.
   is unchanged.
 - **Precision:** with about 30 groups per style, CIs are about ±0.15.
 
+**Results** (2026-12-10; run files in `eval/runs/`). Dev sets, paired Δ against the champion at the time;
+styles rows are group-level (per source issue, averaged per group, CIs over groups).
+
+| change | set | mode | style | against | ΔRecall@10 [95% CI] | ΔMRR@10 [95% CI] | p95 ms | decision |
+|---|---|---|---|---|---|---|---|---|
+| search text | styles-dev | hybrid | line | v1.1-sets2 | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 78 | **kept** |
+| search text | styles-dev | hybrid | traceback | v1.1-sets2 | **+0.134 [0.050, 0.232]** | **+0.199 [0.115, 0.289]** | 96 | **kept** |
+| search text | styles-dev | hybrid | description | v1.1-sets2 | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 454 | **kept** |
+| search text | dev.jsonl | hybrid | – | source-filter | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 125 | **kept** |
+
+- **Search text:** traceback hybrid goes 0.533 → 0.667 (MRR 0.416 → 0.615), exactly the sweep's numbers.
+  Keyword gains the most (+0.239), since frame words no longer compete with the error's. A traceback
+  is now searched by exactly the same text as its line: Δ against the line style is 0.000 in every
+  mode. Traceback p95 falls from 522 ms to 96 ms, because the query is one line instead of a paste.
+
 ## Roadmap (one implementation plan per stage)
 
 1. **Retrieval engine v1** on the snapshot slice: clean `issues`, embeddings, hybrid search
