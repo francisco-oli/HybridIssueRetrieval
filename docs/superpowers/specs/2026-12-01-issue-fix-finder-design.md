@@ -669,11 +669,19 @@ styles rows are group-level (per source issue, averaged per group, CIs over grou
 | search text | styles-dev | hybrid | traceback | v1.1-sets2 | **+0.134 [0.050, 0.232]** | **+0.199 [0.115, 0.289]** | 96 | **kept** |
 | search text | styles-dev | hybrid | description | v1.1-sets2 | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 454 | **kept** |
 | search text | dev.jsonl | hybrid | – | source-filter | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 125 | **kept** |
+| `rerank` | styles-dev | rerank | line | hybrid, same run | **+0.167 [0.090, 0.257]** | **+0.188 [0.081, 0.295]** | 12,200 | **kept, now the CLI default** |
+| `rerank` | styles-dev | rerank | traceback | hybrid, same run | **+0.207 [0.109, 0.319]** | **+0.189 [0.060, 0.318]** | 11,992 | **kept** |
+| `rerank` | styles-dev | rerank | description | hybrid, same run | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 585 | **kept** |
+| `rerank` | dev.jsonl | rerank | – | hybrid, same run | **+0.041 [0.021, 0.063]** | **+0.097 [0.063, 0.132]** | 13,004 | **kept** |
 
 - **Search text:** traceback hybrid goes 0.533 → 0.667 (MRR 0.416 → 0.615), exactly the sweep's numbers.
   Keyword gains the most (+0.239), since frame words no longer compete with the error's. A traceback
   is now searched by exactly the same text as its line: Δ against the line style is 0.000 in every
   mode. Traceback p95 falls from 522 ms to 96 ms, because the query is one line instead of a paste.
+- **`rerank`:** line 0.713 → 0.880 (MRR 0.611 → 0.799), traceback 0.667 → 0.874 (MRR 0.615 → 0.804),
+  `dev.jsonl` 0.942 → 0.983 (MRR 0.810 → 0.907): the sweep's numbers, within 0.001. Descriptions
+  keep the hybrid order, so they don't move. Against `searchtext`, the three older modes show
+  +0.000 on both sets. The cost is about 9–10 s per search (p50) on this laptop, and p95 is 12–13 s.
 
 ## Roadmap (one implementation plan per stage)
 
