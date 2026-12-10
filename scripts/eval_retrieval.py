@@ -4,7 +4,7 @@ Run from the project folder, with the database up:
     set -a && . ./.env && set +a
     .venv/bin/python -m scripts.eval_retrieval --name my-change --against v1          # dev set: every experiment
     .venv/bin/python -m scripts.eval_retrieval --set test --name v1.1 --against v1    # test set: final report only
-    .venv/bin/python -m scripts.eval_retrieval --set styles-dev --name v1.1           # line, traceback, description
+    .venv/bin/python -m scripts.eval_retrieval --set styles-dev --name my-change --against v1.1-sets2  # line, traceback, description
 """
 import argparse
 import json
@@ -15,7 +15,7 @@ from pathlib import Path
 import psycopg
 
 from engine.embed import MODEL_NAME, embed_query
-from engine.evaluation import evaluate, evaluate_styles, paired_delta
+from engine.evaluation import evaluate, evaluate_styles, paired_delta, style_delta
 
 SETS = {"dev": Path("eval/dev.jsonl"), "test": Path("eval/queries.jsonl"),
         "styles-dev": Path("eval/styles-dev.jsonl"), "styles-test": Path("eval/styles-test.jsonl")}
@@ -36,8 +36,6 @@ def main():
     parser.add_argument("--kw-norm", type=int, help="ts_rank_cd normalization flags (default: the SQL default)")
     args = parser.parse_args()
     styles = args.set.startswith("styles")
-    if styles and args.against:
-        parser.error("--against is not supported on the styles sets")
     queries = [json.loads(line) for line in SETS[args.set].read_text().splitlines()]
     # Load the baseline first, so a typo in --against fails before a minute of searching.
     base = json.loads((RUNS / f"{args.set}-{args.against}.json").read_text())["results"] if args.against else None
@@ -56,7 +54,7 @@ def main():
 
     print(f"{args.set} set, {len(queries)} queries\n")
     if styles:
-        return print_styles(results)
+        return print_styles(results, queries, base, f"{args.set}-{args.against}")
     print(f"| mode | recall@{K} [95% CI] | mrr@{K} [95% CI] | p50 ms | p95 ms |\n|---|---|---|---|---|")
     for mode, m in results.items():
         print(f"| {mode} | {m[f'recall@{K}']:.3f} {interval(m[f'recall@{K}_ci'])} "
@@ -65,14 +63,14 @@ def main():
     if base:
         print(f"\nagainst {args.set}-{args.against}\n")
         print(f"| mode | Δrecall@{K} [95% CI] | Δmrr@{K} [95% CI] |\n|---|---|---|")
-        for mode in MODES:
+        for mode in [m for m in results if m in base]:  # an older run may lack a newer mode
             dr, dm = (paired_delta(base[mode]["per_query"], results[mode]["per_query"], metric)
                       for metric in ("recall", "rr"))
             print(f"| {mode} | {dr[0]:+.3f} {interval(dr[1])} | {dm[0]:+.3f} {interval(dm[1])} |")
 
 
 
-def print_styles(results: dict):
+def print_styles(results: dict, queries: list[dict], base: dict | None, base_name: str):
     print(f"| style | mode | groups | queries | recall@{K} [95% CI] | mrr@{K} [95% CI] | p50 ms | p95 ms |\n"
           "|---|---|---|---|---|---|---|---|")
     for style, by_mode in results.items():
@@ -82,12 +80,19 @@ def print_styles(results: dict):
                   f"| {g[f'mrr@{K}']:.3f} {interval(g[f'mrr@{K}_ci'])} "
                   f"| {m['latency_ms']['p50']:.0f} | {m['latency_ms']['p95']:.0f} |")
     print("\nagainst the line style: per source issue, averaged per group, CIs over groups\n")
+    print_style_deltas({s: {m: r["vs_line"] for m, r in by_mode.items() if "vs_line" in r} for s, by_mode in results.items()})
+    if base:
+        print(f"\nagainst {base_name}: per source issue, averaged per group, CIs over groups\n")
+        print_style_deltas({s: {m: style_delta(results[s][m]["per_query"], base[s][m]["per_query"], queries)
+                                for m in results[s] if m in base.get(s, {})} for s in results})
+
+
+def print_style_deltas(deltas: dict):
     print(f"| style | mode | Δrecall@{K} [95% CI] | Δmrr@{K} [95% CI] |\n|---|---|---|---|")
-    for style, by_mode in results.items():
-        for mode, m in by_mode.items():
-            if "vs_line" in m:
-                (dr, cr), (dm, cm) = m["vs_line"]["recall"], m["vs_line"]["rr"]
-                print(f"| {style} | {mode} | {dr:+.3f} {interval(cr)} | {dm:+.3f} {interval(cm)} |")
+    for style, by_mode in deltas.items():
+        for mode, d in by_mode.items():
+            (dr, cr), (dm, cm) = d["recall"], d["rr"]
+            print(f"| {style} | {mode} | {dr:+.3f} {interval(cr)} | {dm:+.3f} {interval(cm)} |")
 
 
 if __name__ == "__main__":
