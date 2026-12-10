@@ -675,13 +675,91 @@ styles rows are group-level (per source issue, averaged per group, CIs over grou
 | `rerank` | dev.jsonl | rerank | – | hybrid, same run | **+0.041 [0.021, 0.063]** | **+0.097 [0.063, 0.132]** | 13,004 | **kept** |
 
 - **Search text:** traceback hybrid goes 0.533 → 0.667 (MRR 0.416 → 0.615), exactly the sweep's numbers.
-  Keyword gains the most (+0.239), since frame words no longer compete with the error's. A traceback
-  is now searched by exactly the same text as its line: Δ against the line style is 0.000 in every
-  mode. Traceback p95 falls from 522 ms to 96 ms, because the query is one line instead of a paste.
+  Keyword gains the most (+0.239), since frame words no longer compete with the error's. On
+  `styles-dev`, every traceback is now searched by exactly the same text as its line: Δ against the
+  line style is 0.000 in every mode. Traceback p95 falls from 522 ms to 96 ms, because the query is one line instead of a paste.
 - **`rerank`:** line 0.713 → 0.880 (MRR 0.611 → 0.799), traceback 0.667 → 0.874 (MRR 0.615 → 0.804),
   `dev.jsonl` 0.942 → 0.983 (MRR 0.810 → 0.907): the sweep's numbers, within 0.001. Descriptions
   keep the hybrid order, so they don't move. Against `searchtext`, the three older modes show
   +0.000 on both sets. The cost is about 9–10 s per search (p50) on this laptop, and p95 is 12–13 s.
+
+**Held-out test sets** (2026-12-10; the third and last run of each this stage; run files
+`eval/runs/test-v1.3.json` and `eval/runs/styles-test-v1.3.json`, against `test-v1.1` and
+`styles-test-v1.1-sets2`).
+
+*Headline:* today's product (`hybrid` in v1.1) against the new one (`rerank` in v1.3), paired per
+query; styles rows averaged per group, CIs over groups.
+
+| set | style | Recall@10 v1.1 → v1.3 | Δ [95% CI] | MRR@10 v1.1 → v1.3 | Δ [95% CI] |
+|---|---|---|---|---|---|
+| `queries.jsonl` (200 masked lines) | – | 0.928 → **0.976** | +0.048 [0.022, 0.076] | 0.767 → **0.895** | +0.128 [0.082, 0.176] |
+| `styles-test` | line | 0.717 → **0.864** | +0.148 [0.074, 0.228] | 0.568 → **0.713** | +0.146 [0.011, 0.277] |
+| `styles-test` | traceback | 0.429 → **0.817** | +0.387 [0.249, 0.532] | 0.316 → **0.714** | +0.398 [0.248, 0.553] |
+| `styles-test` | description | 0.076 → 0.076 | +0.000 [0.000, 0.000] | 0.061 → 0.061 | +0.000 [0.000, 0.000] |
+
+How computed: once, from the run files with a short `python -c`:
+`paired_delta(base["hybrid"]["per_query"], new["rerank"]["per_query"], m)` for `queries.jsonl`, and
+`style_delta(new[s]["rerank"]["per_query"], base[s]["hybrid"]["per_query"], queries)` per style.
+
+*Each change on its own* (so neither gets the other's credit):
+
+| change | set | style | ΔRecall@10 [95% CI] | ΔMRR@10 [95% CI] |
+|---|---|---|---|---|
+| search text (`hybrid` v1.3 vs v1.1) | `styles-test` | traceback | +0.282 [0.122, 0.445] | +0.238 [0.101, 0.385] |
+| search text | `styles-test` | line, description | +0.000 | +0.000 |
+| search text | `queries.jsonl` | – | +0.000 | +0.000 |
+| `rerank` minus `hybrid`, v1.3 | `styles-test` | line | +0.148 [0.074, 0.228] | +0.146 [0.011, 0.277] |
+| `rerank` minus `hybrid`, v1.3 | `styles-test` | traceback | +0.105 [0.044, 0.180] | +0.160 [0.016, 0.303] |
+| `rerank` minus `hybrid`, v1.3 | `queries.jsonl` | – | +0.048 [0.022, 0.076] | +0.128 [0.082, 0.176] |
+
+Every mode, v1.3 (p95 in ms; the recall and MRR of keyword, vector and hybrid on lines, descriptions and `queries.jsonl`
+equal v1.1's):
+
+| set | style | mode | Recall@10 [95% CI] | MRR@10 [95% CI] | p95 ms |
+|---|---|---|---|---|---|
+| `queries.jsonl` | – | keyword | 0.769 [0.710, 0.825] | 0.409 [0.355, 0.463] | 79 |
+| `queries.jsonl` | – | vector | 0.907 [0.868, 0.944] | 0.756 [0.707, 0.805] | 89 |
+| `queries.jsonl` | – | hybrid | 0.928 [0.895, 0.960] | 0.767 [0.719, 0.813] | 95 |
+| `queries.jsonl` | – | **rerank** | **0.976 [0.955, 0.993]** | **0.895 [0.860, 0.927]** | 11,838 |
+| `styles-test` | line | keyword | 0.528 [0.357, 0.700] | 0.233 [0.130, 0.356] | 85 |
+| `styles-test` | line | vector | 0.674 [0.522, 0.817] | 0.539 [0.399, 0.679] | 84 |
+| `styles-test` | line | hybrid | 0.717 [0.578, 0.847] | 0.568 [0.429, 0.706] | 97 |
+| `styles-test` | line | **rerank** | **0.864 [0.750, 0.958]** | **0.713 [0.587, 0.833]** | 11,432 |
+| `styles-test` | traceback | keyword | 0.509 [0.332, 0.681] | 0.252 [0.133, 0.387] | 80 |
+| `styles-test` | traceback | vector | 0.659 [0.502, 0.807] | 0.541 [0.401, 0.680] | 77 |
+| `styles-test` | traceback | hybrid | 0.711 [0.570, 0.843] | 0.554 [0.411, 0.695] | 78 |
+| `styles-test` | traceback | **rerank** | **0.817 [0.680, 0.936]** | **0.714 [0.574, 0.844]** | 11,010 |
+| `styles-test` | description | keyword | 0.052 [0.012, 0.105] | 0.019 [0.004, 0.039] | 518 |
+| `styles-test` | description | vector | 0.050 [0.010, 0.103] | 0.034 [0.004, 0.081] | 509 |
+| `styles-test` | description | hybrid | 0.076 [0.012, 0.172] | 0.061 [0.004, 0.132] | 531 |
+| `styles-test` | description | rerank | 0.076 [0.012, 0.172] | 0.061 [0.004, 0.132] | 522 |
+
+What the numbers do and don't show:
+- **Every gain holds on the held-out sets, smaller than on dev.** The recipe was the best of about
+  190 configurations on `styles-dev`, and the test sets show how much of that was luck in the choice.
+  - `rerank` falls from dev to test: line 0.880 → 0.864, traceback 0.874 → 0.817, masked lines
+    0.983 → 0.976.
+  - MRR falls more: line 0.799 → 0.713, traceback 0.804 → 0.714.
+  - The reranker's own traceback gain halves (+0.207 on dev, +0.105 on test).
+  - On `styles-test`, the MRR CIs of `rerank` minus `hybrid` only just clear 0 (line
+    [0.011, 0.277], traceback [0.016, 0.303]). With about 25 groups per style, they are wide.
+- **The search-text gain is larger on test** (+0.282 against +0.134), because test tracebacks did
+  worse as typed (0.429 against 0.533 on dev).
+- **A traceback now scores almost exactly like its line.** On `styles-test`, `rerank` traceback
+  minus line is −0.021 [−0.062, 0.000]. Two of the 65 traceback queries are searched differently
+  from their line: both are TensorFlow nested tracebacks, whose search text keeps the outer
+  `ImportError: Traceback (most recent call last):` line next to the inner error. On `styles-dev`,
+  none differ. From here on the traceback style mostly tests the extractor, not the search.
+- **The eval favours exception lines.** A right answer is an issue with the same exception line, so
+  matching on exception lines wins partly by construction. What the frames would tell a person
+  choosing among same-error issues (which library raised it, for example) is unmeasured.
+- **Mixed input loses its prose, unmeasured.** In "worked on 4.29", the version is dropped. In a
+  multi-line message such as `RuntimeError: Error(s) in loading state_dict for Net:`, only that line
+  is kept, and the missing keys listed under it are lost.
+- **Descriptions don't move** (0.076), by design: their candidates rarely hold an answer, which waits
+  for stage 2.
+- **Speed:** `rerank` takes about 8.8 s per search (p50, 11.8 s p95) on this laptop (i7-8665U, CPU
+  only), against about 40 ms for hybrid. It is reported, not gated (the user's call).
 
 ## Roadmap (one implementation plan per stage)
 
