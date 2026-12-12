@@ -1,4 +1,7 @@
-"""Hybrid search from Python: embed the query, call search_issues (SQL), add the fields people read; rerank on top."""
+"""Hybrid search from Python: embed the query, call search_issues (SQL), add the fields people read; rerank on top.
+
+The rewrite mode is rerank for a description searched by the error line an LLM guesses for it.
+"""
 from dataclasses import dataclass, replace
 
 from pgvector.psycopg import register_vector
@@ -6,6 +9,7 @@ from pgvector.psycopg import register_vector
 from engine.embed import embed_query, issue_text
 from engine.errors import error_lines, search_text
 from engine.rerank import rerank
+from engine.rewrite import guess
 
 RERANK_DEPTH = 100  # the whole hybrid list: search_issues' keyword top 50 plus its vector top 50
 
@@ -27,6 +31,12 @@ class Hit:
 
 
 def search(conn, query: str, k: int = 10, mode: str = "hybrid", kw_norm: int | None = None) -> list[Hit]:
+    if mode == "rewrite":
+        # Input with an exception line never reaches the LLM. Without a guess, it's rerank's path: searched as typed.
+        if not error_lines(query) and (line := guess(query)):
+            print(f"\nLLMs guess: {line}\n")
+            query = line
+        mode = "rerank"
     if mode == "rerank":
         return _rerank(conn, query, k, kw_norm)
     register_vector(conn)
