@@ -916,6 +916,37 @@ same file as attempt 2's). `rewrite` against `rerank` in the same run, which is 
   plus the LLM call in the CLI.
 - **Decision:** `rewrite` stays the CLI default.
 
+**Tried after the merge, not kept** (2026-12-14). These are approaches B and C from the table above, now measured.
+- **Setup:**
+  - throwaway scripts, not committed, run on the 71 `styles-dev` descriptions only;
+  - each variant is scored per query against attempt 2's `rewrite`, averaged per group, with CIs over groups;
+  - neither variant is an `eval_retrieval` mode, so there are no run files.
+- **Wiring:** B's script recomputes today's top 10 for all 71 descriptions, and none differs from
+  `styles-dev-rewrite-always`.
+
+| variant | Recall@10 | MRR@10 | ΔRecall@10 [95% CI] | ΔMRR@10 [95% CI] | up / down |
+|---|---|---|---|---|---|
+| today: one guess, reranked | 0.293 | 0.241 | | | |
+| B: RRF of the reranked guess list and the description's hybrid list, 100 each | 0.222 | 0.141 | **−0.070 [−0.151, −0.013]** | **−0.100 [−0.192, −0.025]** | 5 / 20 |
+| C1: 3 guesses, the first one only | 0.280 | 0.266 | −0.012 [−0.059, 0.037] | +0.025 [−0.035, 0.103] | 4 / 5 |
+| C2: 3 guesses, RRF of the 3 reranked lists | 0.105 | 0.058 | **−0.188 [−0.319, −0.078]** | **−0.183 [−0.306, −0.076]** | 6 / 23 |
+| C3: 3 guesses, each issue's best reranker score | 0.310 | 0.195 | +0.017 [−0.149, 0.189] | −0.046 [−0.123, 0.030] | 11 / 20 |
+
+- **Why RRF hurts:**
+  - The reranked list is precise and the other lists are noisy.
+  - With k = 60, an issue at rank 40 in two lists scores 2/100 = 0.020. That beats a rank-1 hit in one
+    list, 1/61 = 0.016.
+  - So deep agreement on "generic issues from this library" outranks the guess's exact matches.
+- **Why three guesses don't help:** a guess reproduces the group's line for 0.189 of groups with one
+  guess and 0.202 with any of three. The right exception type goes from 0.469 to 0.688. A guess with the
+  right type and the wrong message finds its own real issues, which the reranker then scores
+  confidently, so taking the best score (C3) is a coin flip.
+- **C's prompt:** attempt 2's first paragraph, asking for three different lines, most likely first.
+- **LLM:** 71 calls, none failed.
+- **Decision:** single-guess `rewrite` stays.
+  - About 0.29 on dev and 0.19 on test looks like the plateau for "the LLM writes the line".
+  - The eval counts only the group's exact line.
+
 ## Roadmap (one implementation plan per stage)
 
 1. **Retrieval engine v1** on the snapshot slice: clean `issues`, embeddings, hybrid search
