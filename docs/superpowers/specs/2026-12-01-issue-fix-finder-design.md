@@ -761,6 +761,161 @@ What the numbers do and don't show:
 - **Speed:** `rerank` takes about 8.8 s per search (p50, 11.8 s p95) on this laptop (i7-8665U, CPU
   only), against about 40 ms for hybrid. It is reported, not gated (the user's call).
 
+## Query rewriting (scoped 2026-12-11)
+
+**Why.** Descriptions score 0.159 Recall@10 on dev and 0.076 on test. Even the whole hybrid list
+(~90 issues) holds a right answer for only 0.315 of dev description groups: the error's words are not in
+the query at all (`description_query` cuts them out). No ranking change can fix that. Instead, an LLM
+guesses the exception line the description most likely produced, and that line is searched the way a
+pasted line is.
+
+**Stage 2 (the user's call):** both LLM pieces are in it, as two plans and two PRs. 2.1 is query
+rewriting (this section) and comes first. 2.2 is RAG answers (the roadmap). The answer eval is settled
+in 2.2's brainstorm.
+
+**Approaches considered**
+
+| Decision | Chosen | Rejected, and why |
+|---|---|---|
+| Provider (the user's call) | **Gemini API, `gemini-3.5-flash-lite`**, free tier. | The Claude API, which the spec assumed until now: it is paid. A local model: CPU only, and minutes per reply. |
+| Client (the user's call) | **Google's `google-genai` SDK, called directly.** Each step is a plain function. | LangChain or LangGraph now. An agent stage with tools (LangGraph) stays a candidate for later, and it would wrap these same functions. |
+| What the LLM writes (the user's call) | **A. One guessed exception line, searched alone** and reranked by it. | B: the guess and the description as two searches fused by RRF. It is safer against wrong guesses, but RRF blending cost lines ~0.05 in the reranker sweep. B reuses A's saved guesses, so it can be tried later at no LLM cost. C: up to 3 guesses, fused. That is 3 reranks, and the eval (~30 groups) couldn't tell it from A. The LLM picking among real lines from the hybrid list: capped at 0.315. HyDE (a fake issue, embedded): matching here depends on the error line. |
+| Learn-by-doing (the user's call) | **No `TODO(human)`.** Claude writes the code, and the user runs the tests. | |
+
+**Decisions**
+- **The `rewrite` mode**, `search(conn, query, k, mode="rewrite")`:
+  - **Input with an exception line** goes exactly the way it does in `rerank`, with no LLM call.
+  - **Input without one** is sent to the LLM, and `guess(text)` returns the line it guessed.
+    - If the guess passes `ERROR_LINE`, it replaces the query, so it is both searched and reranked.
+    - Anything else (no line, an API error, a missing key) falls back to `rerank`'s path for line-less
+      input: the text is searched as typed, in hybrid order.
+- **`engine/llm.py`:**
+  - `complete(instructions, text)` returns the reply text through `client.interactions.create`, which the
+    SDK's README names as the API for new code.
+  - The client is created once per process.
+  - The key comes from `GEMINI_API_KEY` in `.env`. `GOOGLE_API_KEY` wins if both are set.
+  - The model runs with its default thinking level (`minimal` on Flash-Lite).
+- **`engine/rewrite.py`:**
+  - `PROMPT` is zero-shot. An example taken from the corpus could leak eval answers.
+  - `PROMPT_ID` is the first 8 hex characters of the prompt's sha256.
+  - `ask(text)` calls the LLM, removes backticks and keeps the reply's last exception line, or None. It
+    lets API errors through.
+  - `guess(text)` uses a saved guess when there is one, else it calls `ask`. Any failure becomes None,
+    with one warning on stderr.
+- **Saved guesses (eval only)**, in `eval/rewrites/{model}-{prompt_id}.jsonl`, one row per text
+  (`text`, `line`, `ms`):
+  - **Before timing**, the runner asks for every line-less query that has no saved guess and appends
+    each reply as it comes. A crashed run resumes, and reruns cost nothing.
+  - **On a 429** (rate limit), it waits 60 s, up to 5 tries.
+  - **Committed with the run files.** Anyone can re-score a run without a key, even though the model
+    isn't deterministic.
+  - **A new prompt or model starts a new file.**
+  - **It never holds what is typed into the CLI.**
+- **Latency:** `rewrite`'s search latency excludes the LLM call, since the guesses are saved. The run file
+  reports the LLM's own p50 and p95 from the saved `ms`.
+- **Diagnostics in the run file**, reported and not gated:
+  - how many queries were sent to the LLM;
+  - how many got a line back;
+  - how many guesses mask to exactly the query's group line, a sign of memorization.
+- **Eval modes:** `rewrite` joins the four others. Each run also reports `rewrite` minus `rerank` within
+  the run, the same way it reports `rerank` minus `hybrid`.
+- **The CLI:** `scripts/search.py` gains `--mode rewrite`. It became the default on 2026-12-12, after attempt 2
+  passed the keep rule (the user's call).
+- **Keep rule:** the reranker round's, applied to `rewrite` against `rerank` within the same run.
+- **Wiring checks:**
+  - On `styles-dev`, the line and traceback styles must show Δ 0.000, since they never reach the LLM.
+  - On `dev.jsonl`, only two queries can move. They are the two masked lines too short for the regex:
+    `…OperationalError: (, '')` and `…CalledProcessError: Command`.
+- **Run names:**
+  - dev runs: `dev-rewrite`, `styles-dev-rewrite` (attempt 1);
+  - attempt 2 (always guess): `dev-rewrite-always`, `styles-dev-rewrite-always`, against attempt 1's runs,
+    so attempt 1's files stay as they are;
+  - final: `styles-test-v2.1` against `styles-test-v1.3`. It is the fourth run of `styles-test`.
+  - `queries.jsonl` doesn't run again. All of its queries have an exception line, so `rewrite` equals
+    `rerank` there.
+
+**Limits known in advance**
+- **Free tier and privacy:** Google's pricing page says free-tier content is "used to improve our
+  products". Eval inputs are public GitHub text. Anything pasted into the CLI with a free key goes to
+  Google too, and a paid key changes that.
+- **Rate limits:** the docs pages don't list the free-tier limits for this model. The runner waits on 429.
+- **Memorization:** the model may have read these issues in training. The exact-match count shows how
+  often a guess reproduces the group's line.
+- **Generic groups:** some groups share only an error's shape, such as
+  `AttributeError: type object '' has no attribute ''`. A description rarely points to an unrelated issue
+  with the same shape.
+- **Eval time:** line queries are reranked twice, once in `rerank` and once in `rewrite`. A styles run
+  takes about 1–1.5 h.
+- **Precision:** about 30 description groups on dev, so CIs are about ±0.15.
+
+**Results, attempt 1** (2026-12-11; prompt `992c5940`; run files `eval/runs/styles-dev-rewrite.json` and
+`eval/runs/dev-rewrite.json`; guesses `eval/rewrites/gemini-3.5-flash-lite-992c5940.jsonl`). `rewrite`
+against `rerank` in the same run; styles rows per source issue, averaged per group, CIs over groups.
+
+| set | style | ΔRecall@10 [95% CI] | ΔMRR@10 [95% CI] | p95 ms | decision |
+|---|---|---|---|---|---|
+| styles-dev | line | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 11,507 | |
+| styles-dev | traceback | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 11,359 | |
+| styles-dev | description | +0.096 [−0.023, 0.222] | +0.096 [−0.024, 0.223] | 9,461 | |
+| dev.jsonl | – | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 13,724 | **not kept:** no CI entirely above 0 |
+
+- **Descriptions:** 0.159 → 0.255 (MRR 0.089 → 0.185). The wiring checks pass: lines and tracebacks
+  show 0.000, and the four older modes show +0.000 against `styles-dev-rerank` and `dev-rerank`.
+- **Why the CI crosses 0:** the model replied NONE for 41 of the 71 descriptions, which fall back
+  unchanged. Of the 30 guesses, 14 queries went up, 1 went down and 15 didn't move. On `dev.jsonl`, both
+  line-less queries got NONE.
+- **Exact group line:** 12 of the 30 guesses, and 10 of the 14 gains. At least 4 of those descriptions
+  quote the error mid-sentence, where `ERROR_LINE` (anchored at a line's start) can't see it. There the
+  model extracted the line rather than guessed it.
+- **LLM:** 73 calls, no errors; p50 2,052 ms, p95 4,770 ms.
+- **The prompt** was attempt 2's, with the last sentence "If the description gives no clue to a specific
+  error, reply NONE." (`PROMPT_ID` rebuilds `992c5940` from that text.)
+
+**Results, attempt 2: always guess** (2026-12-11; prompt `83acaa40`, whose last sentence is "Even if the
+description is vague, reply with your best guess."; run files `eval/runs/styles-dev-rewrite-always.json`
+and `eval/runs/dev-rewrite-always.json`; guesses `eval/rewrites/gemini-3.5-flash-lite-83acaa40.jsonl`).
+Same comparison as attempt 1.
+
+| set | style | ΔRecall@10 [95% CI] | ΔMRR@10 [95% CI] | p95 ms | decision |
+|---|---|---|---|---|---|
+| styles-dev | line | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 11,838 | |
+| styles-dev | traceback | +0.000 [0.000, 0.000] | +0.000 [0.000, 0.000] | 12,038 | |
+| styles-dev | description | +0.133 [−0.002, 0.278] | **+0.152 [0.018, 0.292]** | 11,343 | |
+| dev.jsonl | – | +0.000 [0.000, 0.000] | −0.000 [−0.001, 0.000] | 11,318 | **passes the keep rule** |
+
+- **Descriptions:** 0.159 → 0.293 (MRR 0.089 → 0.241). Against attempt 1: Recall@10 +0.038
+  [−0.020, 0.095], MRR@10 +0.056 [0.005, 0.127]. The wiring checks pass again.
+- **Guesses:** 68 of 71 got a line (attempt 1: 30). Against `rerank`: 26 queries up, 3 down, 42 unchanged.
+- **Thin margins:** MRR's CI clears 0 by 0.018, and recall's misses by 0.002. On `dev.jsonl` one query
+  moved (qid 235, rank 5 → 10). Its MRR CI ends at exactly 0, since about 37% of bootstrap draws leave
+  that query out, so it is not entirely below 0.
+- **Exact group line:** 19 of the 68 guesses, and 17 of the 26 gains. Guesses that don't reproduce the
+  line: 9 up, 3 down. Most of the gain comes from the model reproducing the group's line (memorized, or
+  quoted in the description). The held-out run can't separate those either: same public corpus.
+- **Two prompts were tried on `styles-dev`**, so the held-out run (`styles-test-v2.1`) checks that choice.
+- **LLM:** 73 calls, none failed; p50 2,467 ms, p95 17,900 ms. Description search p50 goes from 412 ms
+  to 8,521 ms, because guessed lines are reranked. In the CLI, the LLM call comes on top.
+
+**Held-out test set** (2026-12-12; the fourth run of `styles-test`; run file
+`eval/runs/styles-test-v2.1.json`, against `styles-test-v1.3`; prompt `83acaa40`, whose guesses go to the
+same file as attempt 2's). `rewrite` against `rerank` in the same run, which is v1.3's product.
+
+| style | Recall@10 v1.3 → v2.1 | Δ [95% CI] | MRR@10 v1.3 → v2.1 | Δ [95% CI] |
+|---|---|---|---|---|
+| line | 0.864 → 0.864 | +0.000 [0.000, 0.000] | 0.713 → 0.713 | +0.000 [0.000, 0.000] |
+| traceback | 0.817 → 0.817 | +0.000 [0.000, 0.000] | 0.714 → 0.714 | +0.000 [0.000, 0.000] |
+| description | 0.076 → **0.187** | +0.111 [0.009, 0.224] | 0.061 → **0.127** | +0.066 [0.001, 0.141] |
+
+- **Descriptions:** both CIs are entirely above 0, by thin margins (0.009 and 0.001). The gain is smaller
+  than on `styles-dev` (+0.133 / +0.152), as expected after choosing between two prompts there.
+- **Wiring:** the four older modes show +0.000 against `styles-test-v1.3`.
+- **Guesses:** 68 of 69 got a line, and 9 mask to the group's line exactly (`styles-dev`: 19 of 68). Of
+  the 17 gains, 7 come from exact guesses and 10 from the others. The 4 losses all come from non-exact
+  guesses. Less of the gain rests on reproducing the group's line than on `styles-dev`.
+- **LLM:** 69 calls, none failed; p50 1,892 ms, p95 2,277 ms. Description search: p50 9.7 s, p95 12.0 s,
+  plus the LLM call in the CLI.
+- **Decision:** `rewrite` stays the CLI default.
+
 ## Roadmap (one implementation plan per stage)
 
 1. **Retrieval engine v1** on the snapshot slice: clean `issues`, embeddings, hybrid search
@@ -771,9 +926,12 @@ What the numbers do and don't show:
    that share an error, scored with the source issue excluded.
 1.3. **Reranker** (section above): input searched by its exception lines, and a cross-encoder
    that re-sorts the hybrid list.
-2. **RAG answers:** `issue_comments` (snapshot events + API comments), SQL that finds the
-   comment that resolved an issue (e.g. last maintainer comment before close), prompt with
-   cited threads, LLM generation, checks that citations are valid, LLM-as-judge for grounding.
+2. **The LLM**, in two plans:
+   2.1. **Query rewriting** (section above): descriptions are searched by the error line an LLM guesses.
+   2.2. **RAG answers:** `issue_comments` (snapshot events + API comments), SQL that finds the
+   comment that resolved an issue (e.g. the last comment before close by whoever closed it, if not the
+   opener), prompt with cited threads, LLM generation, checks that citations are valid, LLM-as-judge
+   for grounding.
 3. **Live ingestion:** GitHub API loader for `focus_repos` using an `updated_at` watermark,
    upserts, re-embedding only changed issues, freshness in ranking.
 4. **Product surface:** FastAPI `/search` and `/answer`, a small web UI, the SQL context
@@ -783,7 +941,8 @@ What the numbers do and don't show:
 
 - **Demo form:** a live hosted demo, or the repo plus a video? This decides hosting and
   who pays for LLM calls. Needed before stage 4.
-- **LLM for generation:** Claude API assumed. Needed before stage 2.
+- **LLM for generation:** settled 2026-12-11 for 2.1: Gemini `gemini-3.5-flash-lite` (free tier)
+  through `google-genai`. 2.2 may revisit the model for answers and the judge.
 
 ## Left to the builder
 
