@@ -25,7 +25,7 @@
   - no test reaches the network: every chat model in a test is `FakeChat` (`tests/helpers.py`), and `search`/`run_search`/`grader.choose` are monkeypatched where a test says so.
 - **Learn-by-doing (the user's call):**
   - Claude writes all the SQL.
-  - The user writes exactly one `TODO(human)` in Task 4 (`grade`) and one in Task 6 (`build_graph`).
+  - The user writes exactly one `TODO(human)` in Task 4 (`grade`) and one in Task 6 (`build_graph`). **Changed by the user on 2026-12-15, after Task 4:** the user writes all the LangChain/LangGraph code of Tasks 5–6 (`chat_model`, `AnswerState`, `make_search_tool`, `build_graph`, `answer`), as five numbered `TODO(human)`s guided by `docs/learn/rag-answers-todos.md`. See the ledger's rulings.
   - Claude writes the skeleton and the tests first, explains the task, and waits until the user says it's done.
 - **Model:** `engine.llm.MODEL` (`gemini-3.5-flash-lite`) through `ChatGoogleGenerativeAI`, for both the agent and the grader. The key comes from `GOOGLE_API_KEY`, else `GEMINI_API_KEY`.
 - **New dependencies:** `langgraph==1.3.3` and `langchain-google-genai==4.6.0`, plus `langchain-core` pinned at whatever pip resolves. Nothing else.

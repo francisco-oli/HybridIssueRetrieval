@@ -1074,16 +1074,21 @@ START → agent ──tool call──▶ tools: search_issues ──▶ agent �
      acknowledgement still tells the grader the thread was resolved. A length filter would drop that signal
      without recovering the earlier comment.
 
-**Python (the user's, one `TODO(human)` per round, in this order)**
+**Python (the user's, in this order)**
 
-Claude writes the skeleton around each one: types, prompts, the tool, and tests with a fake model, written
-first.
+Claude writes the skeleton around each one: types, prompts, the plain-Python glue (`run_search`, `cite`), and
+tests with a fake model, written first.
 1. **The grader call.** It takes the user's message and the 10 cards, calls the model with structured output
    (`with_structured_output` on a small Pydantic model), and returns up to 2 issue IDs. Everything around
    it (the cards, dropping IDs outside the 10, the fallback) is Claude's.
-2. **The graph.**
-   - The agent node: bind the tool with this turn's `tool_choice`, taken from the number of searches so far.
-   - The tool node, the conditional edge (`tools_condition`), and `compile()`.
+2. **All the LangChain and LangGraph code of the agent** (the user's call, 2026-12-15, after the grader). It is
+   five numbered `TODO(human)`s in `engine/agent.py`, guided by `docs/learn/rag-answers-todos.md`:
+   - the chat model;
+   - the state's fields and reducers;
+   - the search tool (`@tool`, injected state and call id, `Command`);
+   - the graph (the agent node binding the tool with this turn's `tool_choice`, `ToolNode`, `tools_condition`,
+     `compile()`);
+   - `answer()`.
 
 **Tests** (no network, `issues_test` only):
 - **SQL:** comments and the new columns from seeded raw events, and each case of the fix-comment rule.

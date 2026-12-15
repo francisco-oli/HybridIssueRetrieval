@@ -1,5 +1,7 @@
 from langchain_core.runnables import RunnableLambda
 
+from engine.search import Hit
+
 
 def ev(action, when, text="", title=None, author="u0", comment_id=None):
     return {"action": action, "author": author, "comment_id": comment_id, "datetime": when,
@@ -15,6 +17,15 @@ def unit(i, dim=384):
 
 def vec_literal(v):
     return "[" + ",".join(map(str, v)) + "]"
+
+
+
+def hit(n):
+    return Hit(n, "pytorch/pytorch", n, f"title {n}", "closed", 1.0, None, None)
+
+
+def issue_url(n):
+    return f"https://github.com/pytorch/pytorch/issues/{n}"
 
 
 def add_issue(conn, issue_id, title, body="", embedding=None, repo="pytorch/pytorch", state="closed", refresh=True,

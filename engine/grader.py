@@ -31,10 +31,6 @@ def grade(model, question: str, cards: str) -> list[int]:
 
     `model` is a LangChain chat model: ChatGoogleGenerativeAI in the product, FakeChat in the tests.
     """
-    # TODO(human): ask `model` for a Picks object and return its picks.
-    #   1. Build the messages: a SystemMessage holding PROMPT, then a HumanMessage holding the question and the cards.
-    #   2. Wrap the model with with_structured_output(Picks), so it must reply by filling in a Picks.
-    #   3. Invoke the wrapped model on the messages and return the result's .picks.
 
     sys_message = SystemMessage(PROMPT)
     hum_message = HumanMessage(f"{question}\n{cards}")
