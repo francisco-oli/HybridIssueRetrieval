@@ -1065,8 +1065,14 @@ START → agent ──tool call──▶ tools: search_issues ──▶ agent �
        fixed it. The roadmap's first idea left them out.
      - If the person who closed it never commented, the issue gets no fix comment. That's about 527 of
        the 2,211 issues closed by someone other than the opener.
-   - **Checked by reading about 20 picked comments** when the SQL is written. If the rule changes then, this
-     section records it.
+   - **Checked by reading 20 picked comments** (2026-12-15, `setseed(0.42)`, at random). On the real data,
+     2,374 of the 3,150 closed issues get a fix comment. Of the 20:
+     - 9 state a fix, a cause, a workaround or the release that has the fix;
+     - 5 are acknowledgements ("Thanks that fixed it", "Great!"), where the fix is in an earlier comment;
+     - 6 hold no fix (redirects, opinions, "would you like to make a PR?").
+   - **Rule kept.** No bot or "stale" pattern showed up. The answer model reads the whole thread anyway, and an
+     acknowledgement still tells the grader the thread was resolved. A length filter would drop that signal
+     without recovering the earlier comment.
 
 **Python (the user's, one `TODO(human)` per round, in this order)**
 
