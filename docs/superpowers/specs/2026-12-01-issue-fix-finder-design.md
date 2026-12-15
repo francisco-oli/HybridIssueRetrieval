@@ -1133,6 +1133,27 @@ source. The plan's first task checks them against the installed version.
 - prompt wording, within the rules above;
 - the details of the cards' and threads' formatting.
 
+**Built (2026-12-15)**, on branch `feat/rag-answers`:
+- **Data:**
+  - 21,606 comments are now in `issue_comments`.
+  - 2,374 of the 3,150 closed issues have a fix comment; 939 of those are self-closed.
+  - The 4,469 embeddings are untouched.
+- **Code:**
+  - The tool gets `conn` and the grader's model by closure, and the state and its call id by injection.
+  - It records shown threads with a `Command` update.
+  - The user wrote the grader call and all the agent's LangChain/LangGraph code (see "Python" above).
+- **Three real runs** with `scripts.ask`, wall time including the reranker's load:
+
+  | Query | Time | Searches | What came back |
+  |---|---|---|---|
+  | the line `RuntimeError: CUDA out of memory. Tried to allocate 2.00 GiB` | 37.6 s | 2 | "No thread shows a fix", naming the closest issues by number. The grader picks none of the 10 (checked), so no label exists to cite. |
+  | dev traceback (qid 53, pip `ImportError`) | 30.4 s | 1 | Cites the query's own source thread (pandas#31174, "Pip 20 ruins builds") with its fix: pin `pip<20`. |
+  | dev description (qid 58, torchvision `read_file`) | 60.2 s | 2 | Cites vision#2962 (pathlib support), a wrong cause. The relevant vision#2917 was not picked; descriptions stay the weak style. |
+
+- **Where the build differs from the design:**
+  - `chat_model()` has no own key check, because `ChatGoogleGenerativeAI` already reads `GEMINI_API_KEY` and fails at once without a key.
+  - When the grader picks nothing, the agent sees titles without labels, so a "no fix" answer has nothing to cite and the CLI warns.
+
 ## Roadmap (one implementation plan per stage)
 
 1. **Retrieval engine v1** on the snapshot slice: clean `issues`, embeddings, hybrid search
