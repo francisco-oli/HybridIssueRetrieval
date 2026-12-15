@@ -67,3 +67,50 @@ def test_body_comes_from_opened_event(conn, add_raw):
                                    ev("opened", T1, "the real body", title="t")])
     run(conn)
     assert one(conn, "body, comment_count") == ("the real body", 1)
+
+T4 = "2021-03-04 08:00:00+00:00"
+def comments(conn):
+    return conn.execute("SELECT comment_id, issue_id, author, created_at, body FROM issue_comments ORDER BY comment_id").fetchall()
+
+def test_copies_comments_with_author_time_and_text(conn, add_raw):
+    add_raw(1, "pytorch/pytorch", [ev("opened", T1, "b", title="t", author="alice"),
+                                   ev("created", T2, "try x", author="bob", comment_id=11)])
+    run(conn)
+    assert comments(conn) == [(11, 1, "bob", utc(2, 9), "try x")]
+
+def test_issue_gets_opener_and_final_closer(conn, add_raw):
+    add_raw(1, "pytorch/pytorch", [ev("opened", T1, "b", title="t", author="alice"), ev("closed", T2, author="bob"),
+                                   ev("reopened", T3, title="t", author="alice"), ev("closed", T4, author="carol")])
+    run(conn)
+    assert one(conn, "author, closed_by") == ("alice", "carol")
+
+def test_open_issue_has_no_closer(conn, add_raw):
+    add_raw(1, "pytorch/pytorch", [ev("opened", T1, "b", title="t", author="alice"), ev("closed", T2, author="bob"),
+                                   ev("reopened", T3, title="t", author="alice")])
+    run(conn)
+    assert one(conn, "author, closed_by") == ("alice", None)
+
+def test_no_comments_for_prs_or_other_repos(conn, add_raw):
+    add_raw(1, "pytorch/pytorch", [ev("opened", T1, "b", title="t"), ev("created", T2, "c", comment_id=11)],
+            pull_request={"number": 1})
+    add_raw(2, "someone/toy", [ev("opened", T1, "b", title="t"), ev("created", T2, "c", comment_id=12)])
+    run(conn)
+    assert comments(conn) == []
+
+def test_duplicate_comment_events_keep_the_latest(conn, add_raw):
+    add_raw(1, "pytorch/pytorch", [ev("opened", T1, "b", title="t"), ev("created", T2, "first text", comment_id=11),
+                                   ev("created", T3, "edited text", comment_id=11)])
+    run(conn)
+    assert [c[4] for c in comments(conn)] == ["edited text"]
+
+def test_comments_rerun_is_idempotent(conn, add_raw):
+    add_raw(1, "pytorch/pytorch", [ev("opened", T1, "b", title="t"), ev("created", T2, "c", comment_id=11)])
+    run(conn); run(conn)
+    assert len(comments(conn)) == 1
+
+def test_api_issue_comments_are_not_written(conn, add_raw):
+    conn.execute("INSERT INTO issues (issue_id, repo, number, title, body, state, created_at, updated_at, source) "
+                 "VALUES (1, 'pytorch/pytorch', 1, 'from api', '', 'open', now(), now(), 'github_api')")
+    add_raw(1, "pytorch/pytorch", [ev("opened", T1, "b", title="t"), ev("created", T2, "c", comment_id=11)])
+    run(conn)
+    assert comments(conn) == []

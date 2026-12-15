@@ -1,7 +1,8 @@
 import psycopg, pytest
 
 COLUMNS = ["issue_id", "repo", "number", "title", "body", "state", "state_reason", "created_at",
-           "closed_at", "updated_at", "comment_count", "labels", "source", "search_tsv"]
+           "closed_at", "updated_at", "comment_count", "labels", "source", "search_tsv",
+           "author", "closed_by"]  # added by db/005_issue_comments.sql, so they come last
 INSERT = ("INSERT INTO issues (issue_id, repo, number, title, body, state, created_at, updated_at, source) "
           "VALUES (%s, 'pytorch/pytorch', %s, %s, %s, %s, now(), now(), 'stack')")
 
