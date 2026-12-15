@@ -1,3 +1,6 @@
+from langchain_core.runnables import RunnableLambda
+
+
 def ev(action, when, text="", title=None, author="u0", comment_id=None):
     return {"action": action, "author": author, "comment_id": comment_id, "datetime": when,
             "masked_author": "u0", "text": text, "title": title,
@@ -29,3 +32,26 @@ def add_issue(conn, issue_id, title, body="", embedding=None, repo="pytorch/pyto
 def add_comment(conn, issue_id, comment_id, author, body, when):
     conn.execute("INSERT INTO issue_comments (comment_id, issue_id, author, created_at, body) VALUES (%s, %s, %s, %s, %s)",
                  (comment_id, issue_id, author, when, body))
+
+
+class FakeChat:
+    """Stands in for ChatGoogleGenerativeAI, so no test touches the network. Replies from a script and records every
+    call. An Exception in a script is raised instead of returned."""
+    def __init__(self, replies=(), picks=()):
+        self.replies, self.picks = list(replies), list(picks)
+        self.tool_choices, self.seen, self.schemas = [], [], []
+
+    def _next(self, script, messages):
+        self.seen.append(messages)
+        reply = script.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    def bind_tools(self, tools, tool_choice=None, **kwargs):
+        self.tool_choices.append(tool_choice)
+        return RunnableLambda(lambda messages: self._next(self.replies, messages))
+
+    def with_structured_output(self, schema, **kwargs):
+        self.schemas.append(schema)
+        return RunnableLambda(lambda messages: schema(picks=self._next(self.picks, messages)))
