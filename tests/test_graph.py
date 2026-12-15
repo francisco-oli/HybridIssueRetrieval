@@ -67,3 +67,14 @@ def test_answer_stops_a_model_that_never_answers(searched):
     fake = FakeChat(replies=[tools(call("q", f"c{i}")) for i in range(5)])
     with pytest.raises(GraphRecursionError):
         answer(None, "my error", model=fake)
+
+def test_answer_fails_when_the_agent_never_searched(searched):
+    # tool_choice "any" should make this impossible; when the model ignores it (or replies empty), the CLI must fall back
+    for reply in (AIMessage(""), AIMessage("From memory: reinstall CUDA.")):
+        with pytest.raises(RuntimeError):
+            answer(None, "my error", model=FakeChat(replies=[reply]))
+    assert searched == []
+
+def test_answer_fails_on_an_empty_answer_after_a_search(searched):
+    with pytest.raises(RuntimeError):
+        answer(None, "my error", model=FakeChat(replies=[tools(call("a")), AIMessage("  ")]))

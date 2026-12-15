@@ -223,7 +223,8 @@ class Answer:
 def answer(conn, question: str, model=None) -> Answer:
     """The agent's answer to `question`, with checked citations. Uses chat_model() when `model` is None.
 
-    Raises GraphRecursionError when a run passes RECURSION_LIMIT steps, and the model's own errors as they come.
+    Raises GraphRecursionError when a run passes RECURSION_LIMIT steps, RuntimeError when the agent ends without
+    searching or with an empty answer, and the model's own errors as they come.
     """
     graph = build_graph(conn, model if model is not None else chat_model())
 
@@ -238,6 +239,8 @@ def answer(conn, question: str, model=None) -> Answer:
     )
 
     last_text = final_state["messages"][-1].text
+    if not final_state["searches"] or not last_text.strip():   # e.g. Gemini's empty reply on a SAFETY stop
+        raise RuntimeError("the agent ended without searching or without an answer")
 
     text, sources, dropped = cite(last_text, final_state["links"])
     return Answer(text, sources, dropped, final_state["hits"])
