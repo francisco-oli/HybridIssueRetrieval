@@ -1,6 +1,5 @@
 -- issues: the clean, source-neutral table the search engine reads (one row per real issue).
 -- focus_repos: the ML-ecosystem repos the product covers, as lowercase 'owner/name'.
--- Spec: docs/superpowers/specs/2026-12-01-issue-fix-finder-design.md, section "Decisions".
 --
 -- Apply (written to be re-run safely):
 --   docker compose exec -T db psql -U issues -d issues -v ON_ERROR_STOP=1 < db/002_issues.sql

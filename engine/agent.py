@@ -5,8 +5,6 @@
 The agent node calls the model. The tools node runs search_issues, which searches (hybrid + rerank + rewrite), has the
 grader pick up to 2 of the 10 hits, and returns those threads in full. Code, not the prompt, enforces the turn rules:
 the first turn must search, and there are at most MAX_SEARCHES searches. answer() then checks every citation.
-Spec: docs/superpowers/specs/2026-12-01-issue-fix-finder-design.md, section "RAG answers (scoped 2026-12-15)".
-The LangChain and LangGraph concepts behind each piece: docs/learn/rag-answers-todos.md.
 """
 import operator
 import re
