@@ -11,7 +11,12 @@ import time
 
 import psycopg
 
-from engine.search import search
+from engine.search import Hit, search
+
+
+def print_hits(hits: list[Hit]) -> None:
+    for rank, hit in enumerate(hits, start=1):
+        print(f"{rank}. [{hit.state}] {hit.repo}#{hit.number} {hit.title}  {hit.url}")
 
 
 def main():
@@ -27,8 +32,7 @@ def main():
         hits = search(conn, query, args.k, args.mode)
         seconds = time.perf_counter() - start
         print("Your Hits: \n")
-    for rank, hit in enumerate(hits, start=1):
-        print(f"{rank}. [{hit.state}] {hit.repo}#{hit.number} {hit.title}  {hit.url}")
+    print_hits(hits)
     print(f"\n{len(hits)} Hits in {seconds:.2f}s", file=sys.stderr)
 
 

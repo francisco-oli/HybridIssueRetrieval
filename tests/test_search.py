@@ -31,7 +31,7 @@ def test_cli_reads_stdin(conn):
     out = subprocess.run([sys.executable, "-m", "scripts.search", "-", "--k", "1"], input="CUDA out of memory",
                          capture_output=True, text=True, env={**env, "PGDATABASE": "issues_test"}, check=True)
     assert "pytorch/pytorch#1" in out.stdout
-    assert "hits in" in out.stderr
+    assert "Hits in" in out.stderr
 
 def test_search_passes_kw_norm(conn):
     seed(conn)

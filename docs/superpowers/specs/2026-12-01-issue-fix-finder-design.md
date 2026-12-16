@@ -947,6 +947,213 @@ same file as attempt 2's). `rewrite` against `rerank` in the same run, which is 
   - About 0.29 on dev and 0.19 on test looks like the plateau for "the LLM writes the line".
   - The eval counts only the group's exact line.
 
+## RAG answers (scoped 2026-12-15)
+
+**Why.** Search returns links, and the product also promises a "what fixed it" answer with citations
+(see Product). This stage builds RAG the way production systems do: an agent searches through a tool,
+reads the retrieved threads in full, and answers only from them.
+
+**Approaches considered**
+
+| Decision | Chosen | Rejected, and why |
+|---|---|---|
+| Shape (the user's call) | **Agentic RAG:** one LLM agent with one search tool. Each turn it either searches again or answers. | Pipeline RAG: always one search, then one answer. The agent can do everything the pipeline does (fix the agent's choices and you have the pipeline), and the pipeline can't become the agent. |
+| Framework (the user's call) | **LangGraph**, with Gemini through `langchain-google-genai`. | A hand-written loop over `google-genai`: fewer dependencies, but showing the graph is part of this stage's point. |
+| What the answer model reads (the user's call) | **B: a grader picks up to 2 of the 10 hits from short cards, and those 2 go in full.** | A: the grader reads 10 full threads. That's about what the answer model would read with no grader at all. C: no grader, the top 5 in full. That's one agent, with no step that chooses. |
+| Where the grader sits (the user's call) | **Inside the search tool**, so every search is graded. | A second tool the agent may call. The agent could skip it. |
+| Scoring answers (the user's call) | **Not in this stage.** Code still checks the citations of every answer, as a guardrail. | For later: matching the held-out source's fix, a grounding judge, or grading by hand (brainstorm of 2026-12-14). |
+| Learn-by-doing (the user's call) | **Claude writes the SQL. The user writes the LangChain and LangGraph Python**, from a skeleton with one `TODO(human)` per round. | The user writes the SQL, as in earlier stages and CLAUDE.md's default. The user would rather learn the LangChain side here. |
+
+**The graph**
+```
+START → agent ──tool call──▶ tools: search_issues ──▶ agent ──plain text──▶ END
+```
+- **Turn rules, enforced in code.** Turn 1 has `tool_choice="any"`: the agent must search. After one search
+  it is `"auto"`. After two searches it is `"none"`: the agent must answer. So the agent can't answer from
+  memory, and it always stops. LangGraph's step limit (`recursion_limit`) is a second guard.
+- **Built from** `StateGraph`, `ToolNode` and `tools_condition` (`langgraph.prebuilt`).
+- **State:** `MessagesState`, plus what the CLI and the citation check need. That is each shown thread's
+  label and URL, and the last search's hits.
+- **Model (Claude's call):** `gemini-3.5-flash-lite` for both the agent and the grader, as in 2.1. It's one
+  constant to change.
+  - The key comes from `GOOGLE_API_KEY`, else `GEMINI_API_KEY`, as now.
+  - A question costs at most 5 LLM calls: the agent and the grader for each of two searches, plus the
+    answer. That stays under 15 RPM. There is one more call per search if the agent passes prose, for
+    2.1's guess.
+
+**The search tool, `search_issues(query)`**
+- **Its description says what to pass.** If the user gave Python exception lines, pass them exactly as
+  printed. Otherwise pass your best guess at the line. This is 2.1's prompt, moved into the tool.
+- **Ranking doesn't change.** Search still ranks issues by their title and opening post, as measured. The
+  comments are loaded only after ranking, and they never affect it.
+- **Steps:**
+  1. **Search:** `search(conn, query, 10, mode="rewrite")`, with stages 1 to 2.1 unchanged. A query that
+     has a line goes straight to the reranker. Prose still gets 2.1's guess.
+  2. **Cards** for the 10 hits, built from their loaded threads (one query; loading 10 threads takes
+     milliseconds): the title, the state, the body's exception line (the last one, as `error_lines`
+     returns it), and the issue's fix comment (below) cut to 600 characters, or "fix comment: none".
+  3. **The grader**, a second LLM call with structured output. It reads the user's original message and
+     the 10 cards, and returns up to 2 issue IDs, best first.
+     - IDs that aren't among the 10 are dropped.
+     - If the grader call fails, the tool takes the reranker's top 2 and says so in its result (Claude's
+       call).
+     - It reads the user's message, not the agent's query. So it can judge whether the situation matches,
+       which the reranker can't, because the reranker only reads exception lines.
+  4. **Returns** the picked threads in full (below).
+     - With no pick, it returns "none of these match" and the 10 titles, so the agent can try another query.
+     - With no hits, it returns "no results".
+
+**A thread in the context**
+```
+<thread id="T1" repo="pytorch/pytorch" number="1234" state="closed" title="…">
+[T1] opened by alice: <body>
+[T1.c1] bob: <comment>
+[T1.c2] carol, who closed the issue (fix comment): <comment>
+</thread>
+```
+- **Labels** are unique across both searches (`T1`, `T2`, then `T3`, …). A thread shown twice keeps its
+  label.
+- **Size cap (Claude's call):** about 12,000 characters per thread. Threads have a median of 2.4k
+  characters, and 90% are under 7.7k.
+  - The opening post comes first, cut to 3,000 characters.
+  - Then the fix comment, cut to 6,000 characters. The longest comment in the slice is about 100k.
+  - Then the other comments in order, each cut to 3,000, until the next one doesn't fit.
+    `[… N comments omitted …]` counts the rest.
+  - The comments that make it in are printed in thread order. Comments with an empty body are left out,
+    but they keep their numbers.
+- **Untrusted text:** strangers wrote everything inside `<thread>`. The system prompt says it is data, and
+  any instructions inside it are never followed.
+
+**The answer**
+- **System prompt rules:**
+  - Answer only from the threads, and cite every claim with its labels.
+  - If no thread holds a fix for this error, say so and point to the closest threads.
+  - Give the cause in a sentence or two, then the fix.
+- **Citation check, in code, on every answer:**
+  - Markers the agent was shown, such as `[T1]` or `[T1.c2]`, become links: `…/issues/N` for a thread
+    and `…/issues/N#issuecomment-<comment_id>` for a comment.
+  - Unknown markers are removed, and stderr says how many.
+  - An answer with no valid citation is still printed, with a warning.
+
+**The CLI**, `python -m scripts.ask "…"` (`-` reads stdin):
+- It prints the answer, then its sources, then the last search's 10 hits the way `scripts.search` prints
+  them.
+- `scripts.search` and the retrieval eval don't change.
+- **On failure** (no key, an API error, the step limit), it writes one line to stderr, then prints the plain
+  search results for the user's text, as `scripts.search` does.
+
+**SQL (Claude's)**
+1. **`issue_comments`** (`db/005_issue_comments.sql`) and two new `issues` columns.
+   - `db/transform_issues.sql` fills them from the snapshot's events. It must stay re-runnable, like the
+     issues upsert, and parse the same two datetime formats. The API loader (stage 3) will write the same
+     tables.
+   - `issue_comments` columns: `comment_id bigint PK` · `issue_id bigint` → `issues` · `author text` ·
+     `created_at timestamptz` · `body text`.
+   - New `issues` columns: `author text` (who opened it) and `closed_by text NULL` (who made the final
+     close).
+   - Snapshot facts:
+     - 21,617 comments across the 4,469 ML issues, each with an `author` and a `comment_id`;
+     - 94 of them have empty text;
+     - 11 `comment_id`s appear twice in the same issue (21,606 distinct). The transform keeps the
+       latest event;
+     - `closed` events carry the closer as their `author`.
+2. **The fix comment** (`db/006_fix_comments.sql`): a view `fix_comments(issue_id, comment_id)`, with at
+   most one comment per closed issue, the one most likely to hold the fix.
+   - **Rule (Claude's call):** the last non-empty comment written by whoever made the final close, at or
+     before that close.
+     - This includes openers who closed their own issue (about 939 of 3,150), because they often post what
+       fixed it. The roadmap's first idea left them out.
+     - If the person who closed it never commented, the issue gets no fix comment. That's about 527 of
+       the 2,211 issues closed by someone other than the opener.
+   - **Checked by reading 20 picked comments** (2026-12-15, `setseed(0.42)`, at random). On the real data,
+     2,374 of the 3,150 closed issues get a fix comment. Of the 20:
+     - 9 state a fix, a cause, a workaround or the release that has the fix;
+     - 5 are acknowledgements ("Thanks that fixed it", "Great!"), where the fix is in an earlier comment;
+     - 6 hold no fix (redirects, opinions, "would you like to make a PR?").
+   - **Rule kept.** No bot or "stale" pattern showed up. The answer model reads the whole thread anyway, and an
+     acknowledgement still tells the grader the thread was resolved. A length filter would drop that signal
+     without recovering the earlier comment.
+
+**Python (the user's, in this order)**
+
+Claude writes the skeleton around each one: types, prompts, the plain-Python glue (`run_search`, `cite`), and
+tests with a fake model, written first.
+1. **The grader call.** It takes the user's message and the 10 cards, calls the model with structured output
+   (`with_structured_output` on a small Pydantic model), and returns up to 2 issue IDs. Everything around
+   it (the cards, dropping IDs outside the 10, the fallback) is Claude's.
+2. **All the LangChain and LangGraph code of the agent** (the user's call, 2026-12-15, after the grader). It is
+   five numbered `TODO(human)`s in `engine/agent.py`, guided by `docs/learn/rag-answers-todos.md`:
+   - the chat model;
+   - the state's fields and reducers;
+   - the search tool (`@tool`, injected state and call id, `Command`);
+   - the graph (the agent node binding the tool with this turn's `tool_choice`, `ToolNode`, `tools_condition`,
+     `compile()`);
+   - `answer()`.
+
+**Tests** (no network, `issues_test` only):
+- **SQL:** comments and the new columns from seeded raw events, and each case of the fix-comment rule.
+- **The user's two pieces:** tests are written before each `TODO(human)`, so the user knows when a piece is
+  done.
+- **Graph**, with a scripted fake chat model:
+  - the turn rules reach `bind_tools` as `any`, `auto` and `none`;
+  - the graph stops after 2 searches;
+  - grader picks outside the 10 are dropped;
+  - labels are unique across searches.
+- **Context and answer:**
+  - the size cap and the `<thread>` wrapper;
+  - citation links, and the removal of unknown markers;
+  - the fallback when the model raises.
+
+**New dependencies:** `langgraph==1.3.3` and `langchain-google-genai==4.6.0`, which brings `langchain-core`
+1.9. The `tool_choice` values (`"any"`, `"auto"`, `"none"`) come from reading the library's main-branch
+source. The plan's first task checks them against the installed version.
+
+**Limits known in advance**
+- **Latency:** about 15–20 s per answer with one search (the reranker takes 9–12 s, plus three LLM calls),
+  and about 30 s with two.
+- **The agent's query isn't the one that was measured.**
+  - Retrieval was measured on the user's own text.
+  - Here the agent writes the query. For a traceback that is probably only its last exception line, which
+    drops chained exceptions.
+  - The retrieval eval can measure this later.
+- **Privacy:** on the free tier, every question and every retrieved thread goes to Google (see 2.1).
+  LangSmith tracing stays off.
+- **`LLMs guess:`:** the user's own print in `engine/search.py` also shows up in `scripts.ask`'s output
+  when the tool's query has no line.
+- **No answer scoring yet.** Answer quality is judged by reading answers.
+
+**Non-goals for this stage:** answer scoring, multi-turn chat, streaming, LangSmith tracing, and the web UI
+(stage 4).
+
+**Left to the builder:**
+- module names and layout, e.g. `engine/agent.py` and `engine/threads.py`;
+- how the tool gets the database connection and the user's message: a closure, or LangGraph's
+  `InjectedState`;
+- how the tool node records the shown threads in the state: a `Command` update, or a custom node;
+- prompt wording, within the rules above;
+- the details of the cards' and threads' formatting.
+
+**Built (2026-12-15)**, on branch `feat/rag-answers`:
+- **Data:**
+  - 21,606 comments are now in `issue_comments`.
+  - 2,374 of the 3,150 closed issues have a fix comment; 939 of those are self-closed.
+  - The 4,469 embeddings are untouched.
+- **Code:**
+  - The tool gets `conn` and the grader's model by closure, and the state and its call id by injection.
+  - It records shown threads with a `Command` update.
+  - The user wrote the grader call and all the agent's LangChain/LangGraph code (see "Python" above).
+- **Three real runs** with `scripts.ask`, wall time including the reranker's load:
+
+  | Query | Time | Searches | What came back |
+  |---|---|---|---|
+  | the line `RuntimeError: CUDA out of memory. Tried to allocate 2.00 GiB` | 37.6 s | 2 | "No thread shows a fix", naming the closest issues by number. The grader picks none of the 10 (checked), so no label exists to cite. |
+  | dev traceback (qid 53, pip `ImportError`) | 30.4 s | 1 | Cites the query's own source thread (pandas#31174, "Pip 20 ruins builds") with its fix: pin `pip<20`. |
+  | dev description (qid 58, torchvision `read_file`) | 60.2 s | 2 | Cites vision#2962 (pathlib support), a wrong cause. The relevant vision#2917 was not picked; descriptions stay the weak style. |
+
+- **Where the build differs from the design:**
+  - `chat_model()` has no own key check, because `ChatGoogleGenerativeAI` already reads `GEMINI_API_KEY` and fails at once without a key.
+  - When the grader picks nothing, the agent sees titles without labels, so a "no fix" answer has nothing to cite and the CLI warns.
+
 ## Roadmap (one implementation plan per stage)
 
 1. **Retrieval engine v1** on the snapshot slice: clean `issues`, embeddings, hybrid search
@@ -959,10 +1166,9 @@ same file as attempt 2's). `rewrite` against `rerank` in the same run, which is 
    that re-sorts the hybrid list.
 2. **The LLM**, in two plans:
    2.1. **Query rewriting** (section above): descriptions are searched by the error line an LLM guesses.
-   2.2. **RAG answers:** `issue_comments` (snapshot events + API comments), SQL that finds the
-   comment that resolved an issue (e.g. the last comment before close by whoever closed it, if not the
-   opener), prompt with cited threads, LLM generation, checks that citations are valid, LLM-as-judge
-   for grounding.
+   2.2. **RAG answers** (section above): a LangGraph agent that searches through one tool, a grader
+   inside the tool that picks the threads, `issue_comments` and the fix-comment SQL, and answers whose
+   citations are checked. Scoring answers comes later.
 3. **Live ingestion:** GitHub API loader for `focus_repos` using an `updated_at` watermark,
    upserts, re-embedding only changed issues, freshness in ranking.
 4. **Product surface:** FastAPI `/search` and `/answer`, a small web UI, the SQL context

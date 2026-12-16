@@ -1,9 +1,12 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 import psycopg
 import pytest
 from psycopg import sql
 from psycopg.types.json import Jsonb
+
+from tests.helpers import hit, issue_url
 
 TEST_DB = "issues_test"
 SCHEMA_DIR = Path(__file__).resolve().parents[1] / "db"
@@ -42,3 +45,17 @@ def add_raw(conn):
             (issue_id, repo, issue_id if issue_number is None else issue_number,
              None if pull_request is None else Jsonb(pull_request), Jsonb(events), len(content), content))
     return add
+
+
+@pytest.fixture
+def searched(monkeypatch):
+    """Replaces engine.agent.run_search: each call is recorded (query, question, links) and returns a fake thread T<n>,
+    its link and one hit, where n follows the thread labels already shown."""
+    import engine.agent as agent  # here, so that a broken engine/agent.py fails only the tests that use it
+    calls = []
+    def fake(conn, model, query, question, links):
+        calls.append(SimpleNamespace(query=query, question=question, links=dict(links)))
+        n = 1 + sum("." not in label for label in links)
+        return f'<thread id="T{n}">…</thread>', {f"T{n}": issue_url(n)}, [hit(n)]
+    monkeypatch.setattr(agent, "run_search", fake)
+    return calls
