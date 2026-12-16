@@ -1,7 +1,6 @@
 -- fix_comments: for each closed issue, the one comment most likely to hold its fix (at most one row per issue).
 -- Rule: the last non-empty comment written by whoever made the final close, at or before that close. That includes
 -- openers who closed their own issue, since they often post what fixed it. A closer who never commented gives no row.
--- Spec: docs/superpowers/specs/2026-12-01-issue-fix-finder-design.md, section "RAG answers (scoped 2026-12-15)".
 --
 -- Apply (written to be re-run safely), after db/005_issue_comments.sql:
 --   docker compose exec -T db psql -U issues -d issues -v ON_ERROR_STOP=1 < db/006_fix_comments.sql

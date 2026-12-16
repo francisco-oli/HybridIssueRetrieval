@@ -2,7 +2,6 @@
 
 cards() is the short form the grader picks from. format_thread() is the full form the answer model reads, with a label
 on the post and on each comment, so that its citations can be checked and turned into links.
-Spec: docs/superpowers/specs/2026-12-01-issue-fix-finder-design.md, section "RAG answers (scoped 2026-12-15)".
 """
 from dataclasses import dataclass
 

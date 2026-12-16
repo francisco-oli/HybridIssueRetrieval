@@ -3,7 +3,6 @@
 It reads one short card per hit (engine.threads.cards), not whole threads, so its call stays small. The threads it
 picks then go to the answer model in full. Unlike the reranker, which reads only exception lines, it reads the user's
 whole message, so it can tell "same error, same cause" from "same error, different cause".
-Spec: docs/superpowers/specs/2026-12-01-issue-fix-finder-design.md, section "RAG answers (scoped 2026-12-15)".
 """
 from pydantic import BaseModel, Field
 from langchain_core.messages import SystemMessage, HumanMessage

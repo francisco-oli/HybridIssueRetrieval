@@ -1,6 +1,5 @@
 -- issue_comments: one row per comment on an issue, from any source (the snapshot's events now, the GitHub API later).
 -- Also adds who opened each issue and who made its final close, which the fix-comment view (006) needs.
--- Spec: docs/superpowers/specs/2026-12-01-issue-fix-finder-design.md, section "RAG answers (scoped 2026-12-15)".
 --
 -- Apply (written to be re-run safely), before running db/transform_issues.sql:
 --   docker compose exec -T db psql -U issues -d issues -v ON_ERROR_STOP=1 < db/005_issue_comments.sql
