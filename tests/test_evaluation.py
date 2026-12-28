@@ -1,7 +1,8 @@
 import pytest
 from engine.embed import embed_missing
-from engine.evaluation import (build_queries, description_query, dev_queries, evaluate, evaluate_styles, group_scores,
-                               mask_error_line, mrr_at_k, recall_at_k, style_queries, traceback_query)
+from engine.evaluation import (build_queries, check_split, description_query, dev_queries, evaluate, evaluate_styles,
+                               group_scores, mask_error_line, mrr_at_k, recall_at_k, split_queries, style_queries,
+                               traceback_query)
 from tests.helpers import add_issue
 
 @pytest.mark.parametrize("line, expected", [
@@ -235,3 +236,85 @@ def test_evaluate_rerank_drops_source_after_reranking(conn, monkeypatch):
     q = {"qid": 1, "query": "RuntimeError: CUDA out of memory", "relevant": [2], "source": 1}
     assert search(conn, q["query"], k=1, mode="rerank")[0].issue_id == 1  # precondition: the source is on top
     assert evaluate(conn, [q], mode="rerank", k=1)["per_query"][0]["rr"] == 1.0
+
+def closed(*pairs):  # (issue_id, line) -> a closed issue whose body is that line
+    return [(i, "closed", line, line) for i, line in pairs]
+
+def words(n, start=0):  # n distinct lines that masking leaves alone
+    return [f"ValueError: distinct failure {chr(97 + i // 26)}{chr(97 + i % 26)} in module" for i in range(start, start + n)]
+
+def test_split_keeps_old_groups_and_halves_the_new_ones():
+    w = words(12)
+    pairs = [(i, line) for i, line in enumerate(w)] + [(100 + i, line) for i, line in enumerate(w[:6])]  # w[:6]: 2 issues each
+    dev, test = split_queries(closed(*pairs), old_dev={w[0], w[6]}, old_test={w[1], w[7]})
+    d, t = {q["query"] for q in dev}, {q["query"] for q in test}
+    assert {w[0], w[6]} <= d and {w[1], w[7]} <= t and not d & t and d | t == set(w)
+    for lot in (w[2:6], w[8:]):  # groups that can give style questions, then the others
+        assert len(d & set(lot)) == len(t & set(lot)) == 2
+    assert [q["qid"] for q in dev] == list(range(1, len(dev) + 1))
+    assert split_queries(closed(*reversed(pairs)), {w[0], w[6]}, {w[1], w[7]}) == (dev, test)  # row order doesn't matter
+
+def test_split_recomputes_answers_and_drops_oversized_old_groups():
+    a, b = words(2)
+    rows = closed((1, a), (2, a), *[(i, b) for i in range(10, 31)]) + [(3, "open", a, a)]
+    dev, test = split_queries(rows, old_dev={a, b}, old_test=set())
+    assert dev == [{"qid": 1, "query": a, "relevant": [1, 2]}] and test == []
+
+def test_style_queries_cap_sources_not_answers():
+    rows = rows_for(*[(i, "closed", "") for i in range(1, 7)])
+    entry = [{"qid": 1, "query": GROUP, "relevant": [1, 2, 3, 4, 5, 6]}]
+    dev, _ = style_queries(rows, entry, [], max_sources=3)
+    assert len({q["source"] for q in dev}) == 3 and all(len(q["relevant"]) == 5 for q in dev)
+    assert style_queries(rows, entry, [], max_sources=3)[0] == dev
+    assert len({q["source"] for q in style_queries(rows, entry, [])[0]}) == 6
+
+def test_check_split():
+    q = lambda line: {"qid": 1, "query": line, "relevant": [1]}
+    check_split([q("a")], [q("b")], [{"source": 2, "relevant": [1]}], {"a"}, {"b"})
+    for bad in [([q("a")], [q("a")], [], set(), set()),                        # on both sides
+                ([q("b")], [], [], set(), {"b"}), ([], [q("a")], [], {"a"}, set()),  # an old group moved
+                ([], [], [{"source": 1, "relevant": [1]}], set(), set())]:      # a source among its answers
+        with pytest.raises(ValueError):
+            check_split(*bad)
+
+import scripts.build_eval_set as builder
+
+def test_build_v2_refuses_to_overwrite(tmp_path, monkeypatch):
+    frozen = tmp_path / "styles-test2.jsonl"
+    frozen.write_text("frozen")
+    monkeypatch.setattr(builder, "STYLES_TEST2", frozen)
+    with pytest.raises(SystemExit):
+        builder.build_v2()
+    assert frozen.read_text() == "frozen"
+
+def test_build_v2_refuses_another_corpus(conn, tmp_path, monkeypatch):
+    monkeypatch.setenv("PGDATABASE", "issues_test")
+    for name in ("DEV2", "STYLES_DEV2", "STYLES_TEST2"):
+        monkeypatch.setattr(builder, name, tmp_path / name)
+    with pytest.raises(SystemExit, match="11709"):
+        builder.build_v2()
+    assert not list(tmp_path.iterdir())
+
+from engine import rerank as reranker
+import scripts.eval_retrieval as runner
+
+def test_latency_leaves_out_reused_results(conn, monkeypatch):
+    add_issue(conn, 1, "RuntimeError: CUDA out of memory when training")
+    embed_missing(conn)
+    monkeypatch.setattr(reranker, "saved", {})
+    q = {"qid": 1, "query": "RuntimeError: CUDA out of memory", "relevant": [1]}
+    first, again = evaluate(conn, [q], mode="rerank"), evaluate(conn, [q], mode="rerank")
+    assert first["latency_ms"]["p50"] > 0 and again["latency_ms"] == {"p50": None, "p95": None}
+    assert first["per_query"] == again["per_query"]
+    assert runner.ms(None) == "-" and runner.ms(81.6) == "82"
+
+def test_check_corpus_stops_on_another_size(conn, monkeypatch):
+    add_issue(conn, 1, "tokenizer crash")
+    with pytest.raises(SystemExit, match="issues_3shards"):
+        runner.check_corpus(conn, "styles-dev")
+    monkeypatch.setitem(runner.CORPUS, "dev2", 1)
+    runner.check_corpus(conn, "dev2")
+
+def test_every_set_names_its_corpus():
+    assert runner.CORPUS == {"dev": 4469, "test": 4469, "styles-dev": 4469, "styles-test": 4469,
+                             "dev2": 11709, "styles-dev2": 11709, "styles-test2": 11709}

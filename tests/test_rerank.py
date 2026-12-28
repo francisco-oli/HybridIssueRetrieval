@@ -1,3 +1,8 @@
+from types import SimpleNamespace
+
+import pytest
+
+from engine import rerank as reranker
 from engine.rerank import MODEL_NAME, rerank
 
 def test_model_name():
@@ -20,3 +25,25 @@ def test_no_passages():
 
 def test_long_passage_is_cut_not_rejected():
     assert len(rerank("KeyError: 'label'", ["KeyError: 'label' " * 5000])) == 1
+
+@pytest.fixture
+def model_calls(monkeypatch):
+    calls = []
+    def score(query, passages):
+        calls.append((query, list(passages)))
+        return [float(len(p)) for p in passages]
+    monkeypatch.setattr(reranker, "_model", lambda: SimpleNamespace(rerank=score))
+    monkeypatch.setattr(reranker, "reused", 0)
+    monkeypatch.setattr(reranker, "saved", {})
+    return calls
+
+def test_reuse_needs_both_inputs_equal(model_calls):
+    first = rerank("q", ["a", "bb"])
+    assert rerank("q", ["a", "bb"]) == first and len(model_calls) == 1 and reranker.reused == 1
+    rerank("q", ["bb", "a"]); rerank("other", ["a", "bb"])
+    assert len(model_calls) == 3 and reranker.reused == 1
+
+def test_nothing_is_reused_by_default(model_calls, monkeypatch):
+    monkeypatch.setattr(reranker, "saved", None)
+    rerank("q", ["a"]); rerank("q", ["a"])
+    assert len(model_calls) == 2

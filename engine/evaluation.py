@@ -2,16 +2,19 @@
 import random
 import re
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from statistics import mean
 
 import numpy as np
 
+from engine import rerank as reranker
 from engine.errors import ERROR_LINE
 from engine.search import search
 
 MIN_LEN = 25    # shorter masked lines ("KeyError: ''") say too little to search with
 MAX_GROUP = 20  # lines shared by more issues are too generic to have a "right" answer
+MAX_SOURCES = 3  # source issues per group in the second sets: more cost run time and hardly narrow the error bars
+ISSUES_V1, ISSUES_V2 = 4_469, 11_709  # the corpus each generation of eval sets was built on
 MIN_DESCRIPTION = 200  # shorter prose ("It crashes:") says too little to search with
 
 _QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
@@ -91,12 +94,45 @@ def dev_queries(rows: list[tuple[int, str]], frozen: list[dict]) -> list[dict]:
     return [{"qid": i, "query": masked, "relevant": ids} for i, (masked, ids) in enumerate(rest, start=1)]
 
 
+def split_queries(rows: list[tuple[int, str, str, str]], old_dev: set[str], old_test: set[str],
+                  seed: int = 42) -> tuple[list[dict], list[dict]]:
+    """Every eligible group as a dev or a test entry: old groups keep their side, new ones are halved.
+
+    The groups that can give style queries are halved on their own, so both sides get the same number of them.
+    """
+    eligible = _eligible_groups([(issue_id, line) for issue_id, state, _, line in rows if state == "closed"])
+    members = Counter(mask_error_line(line) for *_, line in rows)  # open issues count too: they can be sources
+    new = [masked for masked, _ in eligible if masked not in old_dev | old_test]
+    dev_side = set(old_dev)
+    for lot in ([m for m in new if members[m] >= 2], [m for m in new if members[m] < 2]):
+        random.Random(seed).shuffle(lot)  # `eligible` is sorted, so the draw doesn't depend on row order
+        dev_side.update(lot[:len(lot) // 2])
+    sides = ([g for g in eligible if g[0] in dev_side], [g for g in eligible if g[0] not in dev_side])
+    dev, test = ([{"qid": i, "query": masked, "relevant": sorted(ids)} for i, (masked, ids) in enumerate(side, start=1)]
+                 for side in sides)
+    return dev, test
+
+
+def check_split(dev: list[dict], test: list[dict], styles: list[dict], old_dev: set[str], old_test: set[str]) -> None:
+    """Raises if a group is on both sides, an old group changed sides, or a source is among its own answers."""
+    dev_groups, test_groups = {q["query"] for q in dev}, {q["query"] for q in test}
+    for problem, groups in (("on both sides", dev_groups & test_groups), ("moved from test to dev", dev_groups & old_test),
+                            ("moved from dev to test", test_groups & old_dev)):
+        if groups:
+            raise ValueError(f"groups {problem}: {sorted(groups)[:3]}")
+    if own := [q["source"] for q in styles if q["source"] in q["relevant"]]:
+        raise ValueError(f"sources among their own answers: {own[:3]}")
+
+
 STYLES = ("line", "traceback", "description")
 
 
-def style_queries(rows: list[tuple[int, str, str, str]], dev: list[dict],
-                  test: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Each issue A in a dev/test group, searched as a line, a traceback and a description; answers: the group minus A."""
+def style_queries(rows: list[tuple[int, str, str, str]], dev: list[dict], test: list[dict],
+                  max_sources: int | None = None) -> tuple[list[dict], list[dict]]:
+    """Each issue A in a dev/test group, searched as a line, a traceback and a description; answers: the group minus A.
+
+    With max_sources, a larger group gets that many As, drawn at random. The answers are never cut.
+    """
     members = defaultdict(list)
     for issue_id, state, body, line in sorted(rows):
         members[mask_error_line(line)].append((issue_id, state, body, line))
@@ -107,10 +143,13 @@ def style_queries(rows: list[tuple[int, str, str, str]], dev: list[dict],
             group = members.get(entry["query"], [])
             if sorted(i for i, state, _, _ in group if state == "closed") != entry["relevant"]:
                 raise ValueError(f"query {entry['qid']} no longer matches its group: {entry['query']!r}")
-            for issue_id, _, body, line in group:
+            # If A is the group's only closed issue, nothing else can answer it.
+            sources = [row for row in group if set(entry["relevant"]) - {row[0]}]
+            if max_sources is not None and len(sources) > max_sources:
+                # Seeded per group, so one group's draw doesn't depend on the others; sorted back into issue order.
+                sources = sorted(random.Random(f"42:{entry['query']}").sample(sources, max_sources))
+            for issue_id, _, body, line in sources:
                 relevant = [r for r in entry["relevant"] if r != issue_id]
-                if not relevant:  # A was the group's only closed issue: nothing else can answer it
-                    continue
                 texts = {"line": line.strip(), "traceback": traceback_query(body, entry["query"]),
                          "description": description_query(body)}
                 queries += [{"group": entry["query"], "style": s, "source": issue_id, "query": texts[s],
@@ -147,21 +186,25 @@ def paired_delta(base: list[dict], new: list[dict], metric: str) -> tuple[float,
 
 
 def evaluate(conn, queries: list[dict], mode: str, k: int = 10, kw_norm: int | None = None) -> dict:
-    """Run every query through search(): mean recall@k and mrr@k with bootstrap intervals, latency, per-query scores."""
+    """Run every query through search(): mean recall@k and mrr@k with bootstrap intervals, latency, per-query scores.
+
+    Latency leaves out queries answered with a saved reranker result; it is None when that is all of them.
+    """
     per_query, seconds = [], []
     for q in queries:
-        start = time.perf_counter()
+        reused, start = reranker.reused, time.perf_counter()
         source = q.get("source")  # the issue the query text came from: it would always find itself
         hits = search(conn, q["query"], k + (source is not None), mode, kw_norm)
         ranked = [hit.issue_id for hit in hits if hit.issue_id != source][:k]
-        seconds.append(time.perf_counter() - start)
+        if reranker.reused == reused:
+            seconds.append(time.perf_counter() - start)
         per_query.append({"qid": q["qid"], "recall": recall_at_k(ranked, q["relevant"], k),
                           "rr": mrr_at_k(ranked, q["relevant"], k)})
     recalls, rrs = [p["recall"] for p in per_query], [p["rr"] for p in per_query]
-    p50, p95 = np.percentile(np.array(seconds) * 1000, [50, 95])
+    p50, p95 = (float(v) for v in np.percentile(np.array(seconds) * 1000, [50, 95])) if seconds else (None, None)
     return {f"recall@{k}": mean(recalls), f"recall@{k}_ci": list(bootstrap_ci(recalls)),
             f"mrr@{k}": mean(rrs), f"mrr@{k}_ci": list(bootstrap_ci(rrs)),
-            "n": len(queries), "latency_ms": {"p50": float(p50), "p95": float(p95)}, "per_query": per_query}
+            "n": len(queries), "latency_ms": {"p50": p50, "p95": p95}, "per_query": per_query}
 
 
 def group_scores(per_query: list[dict], queries: list[dict], metric: str,
