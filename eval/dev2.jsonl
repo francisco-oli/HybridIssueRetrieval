@@ -1,0 +1,524 @@
+{"qid": 1, "query": "AssertionError: - != None", "relevant": [221180893]}
+{"qid": 2, "query": "AssertionError: Attribute '' in the metadata of '' cannot be set to a different value!", "relevant": [746530116]}
+{"qid": 3, "query": "AssertionError: False is not true", "relevant": [332321164]}
+{"qid": 4, "query": "AssertionError: False is not true : Scalars failed to compare as equal! Comparing - and gives a difference of , but the allowed difference with rtol= and atol= is only !", "relevant": [929779279]}
+{"qid": 5, "query": "AssertionError: First warning for curve_fit is not a <class ''>( is {message : DeprecationWarning('',), category : '', filename : '', lineno : , line : None})", "relevant": [109124254]}
+{"qid": 6, "query": "AssertionError: Inferred time zone not equal to passed time zone", "relevant": [46656558]}
+{"qid": 7, "query": "AssertionError: Invalid device id", "relevant": [344408745]}
+{"qid": 8, "query": "AssertionError: Multiple .dist-info directories:", "relevant": [206252730]}
+{"qid": 9, "query": "AssertionError: The `num_classes` () in FCNMaskHead of MMDistributedDataParallel does not matches the length of `CLASSES` ) in CocoDataset", "relevant": [1173896188]}
+{"qid": 10, "query": "AssertionError: The bookkeeping overhead test took seconds, but should not have exceeded seconds. Test failed.", "relevant": [843483754]}
+{"qid": 11, "query": "AssertionError: Tried to export a function which references untracked object Tensor(\"\", shape=(), dtype=resource).TensorFlow objects (e.g. tf.Variable) captured by functions must be tracked by assigning them to an attribute of a tracked object or assigned to an attribute of the main object directly.", "relevant": [638420498]}
+{"qid": 12, "query": "AssertionError: [t-SNE] Insertion failed", "relevant": [149694286]}
+{"qid": 13, "query": "AssertionError: cant parse version apache-arrow-.", "relevant": [344002348]}
+{"qid": 14, "query": "AssertionError: matplotlib-.-np110py27_0.tar.bz2 MatchSpec(u'')", "relevant": [127916814]}
+{"qid": 15, "query": "AssertionError: multiple episodes in a timeslice.", "relevant": [869979130]}
+{"qid": 16, "query": "AttributeError: '' object has no attribute '' at time: .60369e+", "relevant": [729241408]}
+{"qid": 17, "query": "AttributeError: '' object has no attribute ''`", "relevant": [212743225]}
+{"qid": 18, "query": "AttributeError: '' object has no attribute ''```", "relevant": [448767935]}
+{"qid": 19, "query": "AttributeError: '' object has no attribute 'get_extension_for_cl", "relevant": [196160150]}
+{"qid": 20, "query": "AttributeError: Can''JigsawModel''__main__' (built-in)>", "relevant": [1052288204]}
+{"qid": 21, "query": "AttributeError: Can''Trainer.__set_fit_dataloaders.<locals>.patch_train_dataloader'", "relevant": [572259771]}
+{"qid": 22, "query": "AttributeError: The layer has never been called and thus has no defined input shape.", "relevant": [558751600]}
+{"qid": 23, "query": "AttributeError: [E046] Can''doc_cat'. Did you forget to call the `set_extension` method?", "relevant": [502688345]}
+{"qid": 24, "query": "AttributeError: _DistInfoDistribution__dep_map", "relevant": [718955143, 730864588]}
+{"qid": 25, "query": "AttributeError: attribute '' of '' objects is not writable", "relevant": [299262391]}
+{"qid": 26, "query": "AttributeError: attribute '' of '' undefined", "relevant": [513255270, 770612854, 892750423]}
+{"qid": 27, "query": "AttributeError: embeddings.word_embeddings.weight not found in PyTorch model", "relevant": [899186063]}
+{"qid": 28, "query": "AttributeError: in converted code:", "relevant": [498942101]}
+{"qid": 29, "query": "AttributeError: module '' has no attribute 'find_module", "relevant": [438695482]}
+{"qid": 30, "query": "AttributeError: type object '' has no attribute ''", "relevant": [382110322, 553961994, 711322820, 715544047, 948189115]}
+{"qid": 31, "query": "ChecksumMismatchError: Conda detected a mismatch between the expected content and downloaded content", "relevant": [964326220]}
+{"qid": 32, "query": "CommandNotFoundError: Your shell has not been properly configured to use ''.", "relevant": [369139033]}
+{"qid": 33, "query": "CondaEnvException: Pip subcommand failed with", "relevant": [414811365]}
+{"qid": 34, "query": "CondaMultiError: IOError(, '')", "relevant": [282546283]}
+{"qid": 35, "query": "CondaValueError: prefix already exists:", "relevant": [297017834]}
+{"qid": 36, "query": "ConnectionRefusedError: [Errno ] Connection refused", "relevant": [972976765]}
+{"qid": 37, "query": "ConverterError: See console for info.", "relevant": [529383724]}
+{"qid": 38, "query": "EOFError: Ran out of input", "relevant": [1182536553]}
+{"qid": 39, "query": "EmptyDataError: No columns to parse from file", "relevant": [384990770]}
+{"qid": 40, "query": "FailedPreconditionError: Error while reading resource variable from Container: worker. This could mean that the variable was uninitialized. Not found: Resource does not exist.`", "relevant": [610725360]}
+{"qid": 41, "query": "FailedPreconditionError: Table already initialized.", "relevant": [424662187]}
+{"qid": 42, "query": "FailedPreconditionError: Table already initialized. [Op:InitializeTableV2] name:", "relevant": [280485770]}
+{"qid": 43, "query": "FileExistsError: [WinError ] Cannot create a file when that file already exists: '' -> ''", "relevant": [161920649]}
+{"qid": 44, "query": "FileNotFoundError: Couldn't find file at", "relevant": [836760545]}
+{"qid": 45, "query": "FileNotFoundError: [Errno ] No such file or directory: ''", "relevant": [287551016, 462757899, 502712991, 559892926, 647918138, 684871995]}
+{"qid": 46, "query": "FileNotFoundError: [WinError ] The system cannot find the file spe", "relevant": [169394674]}
+{"qid": 47, "query": "FileNotFoundError: [WinError ] The system cannot find the file specified", "relevant": [1140586088]}
+{"qid": 48, "query": "HDF5ExtError: HDF5 error back trace", "relevant": [541345471]}
+{"qid": 49, "query": "IOError: [Errno ] No such file or directory:", "relevant": [203846828]}
+{"qid": 50, "query": "IOError: [Errno ] No such file or directory: ''", "relevant": [674672, 69533249, 92845921, 116962356, 556912370]}
+{"qid": 51, "query": "ImportError: ): Library not loaded:", "relevant": [116430117, 345036441]}
+{"qid": 52, "query": "ImportError: ): Symbol not found: _aheapsort_bool", "relevant": [493563504]}
+{"qid": 53, "query": "ImportError: CUDA Toolkit not installed on the machine.", "relevant": [758876981]}
+{"qid": 54, "query": "ImportError: DLL load failed with error code -", "relevant": [333927731]}
+{"qid": 55, "query": "ImportError: DLL load failed: Das angegebene Modul wurde nicht gefunden.", "relevant": [443085556, 615777305]}
+{"qid": 56, "query": "ImportError: DLL load failed: Kan opgegeven module niet vinden.", "relevant": [564560009]}
+{"qid": 57, "query": "ImportError: Module use of python36.dll conflicts with this version of Python", "relevant": [635019284]}
+{"qid": 58, "query": "ImportError: No module named _pywrap_tensorflow", "relevant": [132018451, 154903638]}
+{"qid": 59, "query": "ImportError: No module named argparse", "relevant": [208721959]}
+{"qid": 60, "query": "ImportError: No module named embedding", "relevant": [117154576]}
+{"qid": 61, "query": "ImportError: No module named inception", "relevant": [186450335]}
+{"qid": 62, "query": "ImportError: No module named pip", "relevant": [239166126]}
+{"qid": 63, "query": "ImportError: No module named pkg_resources", "relevant": [54285437]}
+{"qid": 64, "query": "ImportError: No module named redis", "relevant": [249179696]}
+{"qid": 65, "query": "ImportError: No module named solcx", "relevant": [1074785865]}
+{"qid": 66, "query": "ImportError: No module named tensorflow", "relevant": [411319289]}
+{"qid": 67, "query": "ImportError: No module named tensorflow.python.platform", "relevant": [118376195]}
+{"qid": 68, "query": "ImportError: No module named yaml", "relevant": [212900085]}
+{"qid": 69, "query": "ImportError: cannot import name '' from ''", "relevant": [528922526, 545718733, 552850817, 592065485, 620281003, 636590906, 654725184, 731103582, 767715749, 802497370, 849953709, 852290955, 895426272, 1023541886, 1081335422, 1082074828, 1082430943]}
+{"qid": 70, "query": "ImportError: cannot import name '' from '' (unknown location)", "relevant": [516319114]}
+{"qid": 71, "query": "ImportError: cannot import name _custom_kernels", "relevant": [534486580]}
+{"qid": 72, "query": "ImportError: cannot import name gen_checkpoint_ops`", "relevant": [267996176]}
+{"qid": 73, "query": "ImportError: cannot import name gen_collective_ops", "relevant": [337964938]}
+{"qid": 74, "query": "ImportError: cannot import name logsumexp", "relevant": [385123324]}
+{"qid": 75, "query": "ImportError: cannot import name np_utils", "relevant": [307654230]}
+{"qid": 76, "query": "ImportError: cannot import name parts_of_speech", "relevant": [339684713]}
+{"qid": 77, "query": "ImportError: cannot import name pywrap_tensorflow", "relevant": [159308246, 1019778952]}
+{"qid": 78, "query": "ImportError: libcudart.so.: cannot open shared object file: No such file or directory", "relevant": [116393598, 447355881, 552120191]}
+{"qid": 79, "query": "ImportError: undefined symbol: PyClass_Type", "relevant": [134376082]}
+{"qid": 80, "query": "ImportError: undefined symbol: _ZN2at19NonVariableTypeMode10is_enabledEv", "relevant": [449531840]}
+{"qid": 81, "query": "ImportError: undefined symbol: _ZN3Aws10FileSystem16GetHomeDirectoryB5cxx11Ev", "relevant": [430868278]}
+{"qid": 82, "query": "ImportError: undefined symbol: _ZNK5arrow7compute15KernelSignature8ToStringEv", "relevant": [948471222]}
+{"qid": 83, "query": "ImportError: undefined symbol: _ZNSt13runtime_errorC2EPKc", "relevant": [473627326]}
+{"qid": 84, "query": "ImportError: undefined symbol: _ZTISt9bad_alloc", "relevant": [568950468]}
+{"qid": 85, "query": "ImportError: undefined symbol: cblas_sgemm", "relevant": [501889480]}
+{"qid": 86, "query": "ImportError: undefined symbol: random_standard_uniform_fill_f", "relevant": [645586610]}
+{"qid": 87, "query": "ImportError: undefined symbol: ztpqrt2_", "relevant": [396067269]}
+{"qid": 88, "query": "ImportError: version `GLIBC_2.' not found (required by", "relevant": [509299689, 932453056]}
+{"qid": 89, "query": "IndexError: Caught IndexError in DataLoader worker process .", "relevant": [529667167]}
+{"qid": 90, "query": "IndexError: Out of bounds on buffer access (axis )", "relevant": [473224052]}
+{"qid": 91, "query": "IndexError: Too many indices for array", "relevant": [244668863]}
+{"qid": 92, "query": "IndexError: invalid index to scalar variable.", "relevant": [719398538]}
+{"qid": 93, "query": "IndexError: list index () out of range`", "relevant": [740594715]}
+{"qid": 94, "query": "IndexError: too many indices for array", "relevant": [183649136]}
+{"qid": 95, "query": "IndexError: tuple index out of range`", "relevant": [1054698307]}
+{"qid": 96, "query": "IndexingError: Too many indexers", "relevant": [325166864, 495751603]}
+{"qid": 97, "query": "InternalError: Could not find valid device for node.", "relevant": [435479360]}
+{"qid": 98, "query": "InvalidArgumentError: Incompatible shapes: [,,] vs. []", "relevant": [295147344]}
+{"qid": 99, "query": "InvalidArgumentError: Inputs to operation of type Select must have the same size and shape. Input : [,] != input : [,]", "relevant": [445835397]}
+{"qid": 100, "query": "InvalidArgumentError: Invalid cast from floating point type to S32 in ConstantR0WithType.", "relevant": [411144994]}
+{"qid": 101, "query": "InvalidArgumentError: NodeDef mentions attr '' not in Op<name=Fill; signature=dims:int32, value:T -> output:T; attr=T:type>; NodeDef: = Fill[T=DT_INT32, index_type=DT_INT32, (Check whether your GraphDef-interpreting binary is up to date with your GraphDef-generating binary.).", "relevant": [301401184]}
+{"qid": 102, "query": "InvalidArgumentError: cannot compute MatMul as input #(zero-based) was expected to be a int64 tensor but is a float tensor [Op:MatMul]", "relevant": [898929778]}
+{"qid": 103, "query": "InvalidArgumentError: logits and labels must have the same first dimension, got logits shape [,] and labels shape []", "relevant": [520563244]}
+{"qid": 104, "query": "InvalidArgumentError: nodes in a cycle", "relevant": [213645533]}
+{"qid": 105, "query": "InvalidArgumentError: root error(s) found.", "relevant": [452591433, 623759614]}
+{"qid": 106, "query": "InvalidArgumentError: segment_ids[] = - is out of range [, )", "relevant": [162586706]}
+{"qid": 107, "query": "JSONDecodeError: Expecting value: line column (char )", "relevant": [1186330732]}
+{"qid": 108, "query": "KeyError: <mypy.nodes.NameExpr object at >", "relevant": [646267100]}
+{"qid": 109, "query": "KeyError: in converted code:", "relevant": [564280837]}
+{"qid": 110, "query": "LinAlgError: SVD did not converge", "relevant": [1051368519]}
+{"qid": 111, "query": "LinAlgError: SVD did not converge in Linear Least Squares", "relevant": [682444304]}
+{"qid": 112, "query": "LinkError: post-link script failed for package anaconda::gcc-.-", "relevant": [567387478]}
+{"qid": 113, "query": "MaybeEncodingError: Error sending result: '[TensorFlowEstimator(batch_size=, class_weight=None, clip_gradients=,", "relevant": [167972091]}
+{"qid": 114, "query": "MisconfigurationException: `configure_optimizers` must include a monitor when a `ReduceLROnPlateau` scheduler is used. For example: {\"\": optimizer, \"\": scheduler, \"\": \"\"}**", "relevant": [807504608]}
+{"qid": 115, "query": "ModuleNotFoundError: No module named ''`", "relevant": [867918762]}
+{"qid": 116, "query": "ModuleNotFoundError: No module named ''``", "relevant": [454362628]}
+{"qid": 117, "query": "NameError: name '' is not defined", "relevant": [117018165, 283806392, 285228452, 323010505, 416488367, 447149026, 520558507, 929227549]}
+{"qid": 118, "query": "NameError: name'' is not defined !", "relevant": [225906269]}
+{"qid": 119, "query": "NotFoundError: No registered '' OpKernel for '' devices compatible with node {{node AssignSubVariableOp}}", "relevant": [605683366]}
+{"qid": 120, "query": "NotFoundError: No registered '' OpKernel for CPU devices compatible with node {{node PyFunc}} = PyFunc[Tin=[], Tout=[DT_INT64], token=\"\", _device=\"\"]()", "relevant": [386501167]}
+{"qid": 121, "query": "NotFoundError: No registered '' OpKernel for GPU devices compatible with node ResourceSparseApplyAdagrad = ResourceSparseApplyAdagrad[T=DT_FLOAT, Tindices=DT_INT32, update_slots=true, use_locking=false](dummy_input, dummy_input, dummy_input, dummy_input, dummy_input)", "relevant": [356652830]}
+{"qid": 122, "query": "NotImplementedError: `prefetch_to_device()` must be the last transformation in a dataset pipeline.", "relevant": [311599635]}
+{"qid": 123, "query": "NotWritableError: The current user does not have write permissions to a required path.", "relevant": [321086060]}
+{"qid": 124, "query": "OSError: Caught OSError in DataLoader worker process .", "relevant": [948259091]}
+{"qid": 125, "query": "OSError: Dynamic loading not supported", "relevant": [448616608]}
+{"qid": 126, "query": "OSError: Model name '' was not found in tokenizers model name list (roberta-base, roberta-large, roberta-large-mnli). We assumed '' was a path or url to a directory containing vocabulary files named ['', ''] but couldn't find such vocabulary files at this path or url.", "relevant": [515319280]}
+{"qid": 127, "query": "OSError: Model name '' was not found in tokenizers model name list (roberta-base, roberta-large, roberta-large-mnli, distilroberta-base, roberta-base-openai-detector, roberta-large-openai-detector). We assumed '' was a path, a model identifier, or url to a directory containing vocabulary files named ['', ''] but couldn't find such vocabulary files at this path or url.", "relevant": [663591586]}
+{"qid": 128, "query": "OSError: Multiple exceptions: [Errno ] Connect call failed ('', , , ), [Errno ] Connect call failed ('', )", "relevant": [1007206027]}
+{"qid": 129, "query": "OSError: [E050] Can''en''t seem to be a shortcut link, a Python package or a valid path to a data directory.", "relevant": [645993422]}
+{"qid": 130, "query": "OSError: [Errno ] Directory not empty", "relevant": [271299425]}
+{"qid": 131, "query": "OSError: [Errno ] Invalid argument", "relevant": [308338051]}
+{"qid": 132, "query": "OSError: [Errno ] Operation not permitted: ''", "relevant": [107977680, 282829870]}
+{"qid": 133, "query": "OSError: [WinError ] O sistema n\u00e3o pode mover o arquivo para uma unidade de disco diferente: '' -> ''", "relevant": [349772963]}
+{"qid": 134, "query": "OSError: [WinError ] The specified module could not be found", "relevant": [642810968, 650026025]}
+{"qid": 135, "query": "OSError: cannot open shared object file: No such file or directory", "relevant": [823682904]}
+{"qid": 136, "query": "OSError: libcudnn.so.: cannot open shared object file: No such file or directory", "relevant": [1180740959]}
+{"qid": 137, "query": "OperatorNotAllowedInGraphError: using a `tf.Tensor` as a Python `bool` is not allowed in Graph execution. Use Eager execution or decorate this function with @tf.function.", "relevant": [542382340]}
+{"qid": 138, "query": "OverflowError: Size does not fit in an unsigned int", "relevant": [400787904]}
+{"qid": 139, "query": "OverflowError: signed integer is greater than maximum", "relevant": [300990993]}
+{"qid": 140, "query": "OverflowError: timeout value is too large", "relevant": [352510293]}
+{"qid": 141, "query": "PackageNotFoundError: Package missing in current win- channels:", "relevant": [239572372]}
+{"qid": 142, "query": "PackageNotFoundError: Packages missing in current channels:", "relevant": [267151995]}
+{"qid": 143, "query": "PermissionError: [Errno ] Operation not permitted: ''", "relevant": [301087849]}
+{"qid": 144, "query": "PermissionError: [WinError ] Access is denied:", "relevant": [117192790, 170504636]}
+{"qid": 145, "query": "PermissionError: [WinError ] The process cannot access the file because it is being used by another process: ''", "relevant": [351487431]}
+{"qid": 146, "query": "PyAsn1Error: Duplicate type TagSet(Tag(tagClass=, tagFormat=, tagId=))", "relevant": [199406233]}
+{"qid": 147, "query": "PyAsn1Error: Type TagSet(Tag(tagClass=, tagFormat=, tagId=)) not found", "relevant": [81677543]}
+{"qid": 148, "query": "RayGetError: Could not get objectid ObjectID(5ae764ab768e2a257886dc2e7d8e46183ad6304f). It was created by remote function __main__.a3c_rollout_grad which failed with:", "relevant": [208544935]}
+{"qid": 149, "query": "RayTaskError: ray_my_class:static_sum() (pid=, host=***)", "relevant": [436300368]}
+{"qid": 150, "query": "RuntimeError: \"\" not implemented for ''", "relevant": [478185277, 512195636]}
+{"qid": 151, "query": "RuntimeError: All input tensors must be on the same device. Received cpu and cuda:", "relevant": [858271765]}
+{"qid": 152, "query": "RuntimeError: AppendRowGroups requires equal schemas.", "relevant": [1165297088]}
+{"qid": 153, "query": "RuntimeError: CUDA error: CUBLAS_STATUS_EXECUTION_FAILED when calling `cublasSgemmStridedBatched( handle, opa, opb, m, n, k, &alpha, a, lda, stridea, b, ldb, strideb, &beta, c, ldc, stridec, num_batches)`", "relevant": [1148118205]}
+{"qid": 154, "query": "RuntimeError: CUDA error: all CUDA-capable devices are busy or unavailable", "relevant": [571225432]}
+{"qid": 155, "query": "RuntimeError: CUDA error: invalid device function (ROIAlign_forward_cuda at", "relevant": [507494052]}
+{"qid": 156, "query": "RuntimeError: CUDA error: no kernel image is available for execution on the device (ROIAlign_forward_cuda...)", "relevant": [553379914]}
+{"qid": 157, "query": "RuntimeError: CUDA out of memory.", "relevant": [748368794]}
+{"qid": 158, "query": "RuntimeError: CUDA out of memory. Tried to allocate GiB (GPU ; GiB total capacity; GiB already allocated; MiB free; GiB reserved in total by PyTorch)", "relevant": [806426964]}
+{"qid": 159, "query": "RuntimeError: CUDA out of memory. Tried to allocate MiB (GPU ; GiB total capacity; GiB already allocated; MiB free; GiB reserved in total by PyTorch)", "relevant": [710660603]}
+{"qid": 160, "query": "RuntimeError: Container __per_step_0 does not exist. (Could not find resource:", "relevant": [842617810]}
+{"qid": 161, "query": "RuntimeError: Couldn't load custom C++ ops. This can happen if your PyTorch and torchvision versions are incompatible, or if you had errors while compiling torchvision from source. For further information on the compatible versions, check for the compatibility matrix. Please check your PyTorch version with torch.__version__ and your torchvision version with torchvision.__version__ and verify if they are compatible, and if not please reinstall torchvision so that it matches your PyTorch install.", "relevant": [922221533]}
+{"qid": 162, "query": "RuntimeError: CuDNN error: CUDNN_STATUS_NOT_SUPPORTED. This error may appear if you passed in a n", "relevant": [355421848]}
+{"qid": 163, "query": "RuntimeError: DataLoader worker (pid ) exited unexpectedly with exit code . Details are lost due to multiprocessing. Rerunning with num_workers= may give better error trace.", "relevant": [981041359]}
+{"qid": 164, "query": "RuntimeError: DataLoader worker (pid ) is killed by signal: Segmentation fault.", "relevant": [379326118]}
+{"qid": 165, "query": "RuntimeError: DeformConv is not implemented on CPU", "relevant": [899129336]}
+{"qid": 166, "query": "RuntimeError: EnforceUnusedAdapter called with url", "relevant": [222118630]}
+{"qid": 167, "query": "RuntimeError: Error copying tensor to device: Can't copy Tensor with type string to device", "relevant": [469861199]}
+{"qid": 168, "query": "RuntimeError: Error in void faiss::write_index(const faiss::Index*, faiss::IOWriter*) at don't know how to serialize this type of index", "relevant": [889580247]}
+{"qid": 169, "query": "RuntimeError: Error while lowering: f32[,,,]{,,,} xla::cast, type=f32, dtype=Float, stype=Half", "relevant": [884778286]}
+{"qid": 170, "query": "RuntimeError: Error(s) in loading state_dict for QuantizableMobileNetV3:", "relevant": [1104144833]}
+{"qid": 171, "query": "RuntimeError: Error(s) in loading state_dict for XLMForQuestionAnswering:", "relevant": [539739617]}
+{"qid": 172, "query": "RuntimeError: Expected object of device type cuda but got device type cpu for argument # '' in call to _th_addmm", "relevant": [655573858]}
+{"qid": 173, "query": "RuntimeError: Expected object of scalar type Float but got scalar type Double for argument # ''", "relevant": [438051213]}
+{"qid": 174, "query": "RuntimeError: Expected object of scalar type Float but got scalar type Half for argument # ''", "relevant": [594219388]}
+{"qid": 175, "query": "RuntimeError: Expected object of type torch.cuda.LongTensor but found type torch .LongTensor for argument # ''", "relevant": [319840580]}
+{"qid": 176, "query": "RuntimeError: Expected temporary cpp type wrapper of type PackedLinearWeight", "relevant": [555919524]}
+{"qid": 177, "query": "RuntimeError: Found files in subfolders of:", "relevant": [342945665]}
+{"qid": 178, "query": "RuntimeError: Found param longformer.embeddings.word_embeddings.weight with type torch.FloatTensor, expected torch.cuda.FloatTensor.", "relevant": [631760669]}
+{"qid": 179, "query": "RuntimeError: Gradients failed to compare equal for grad output = 1j. Jacobian mismatch for output with respect to input ,", "relevant": [854590092]}
+{"qid": 180, "query": "RuntimeError: Head node of cluster (ray-param-search-head) not found!", "relevant": [357035048]}
+{"qid": 181, "query": "RuntimeError: Inconsistent object during array creation? Content of sequences changed (now too shallow).", "relevant": [687463654]}
+{"qid": 182, "query": "RuntimeError: Init operations did not make model ready. Init op: init fn: None, local_init_op: name: \"\"", "relevant": [338291085]}
+{"qid": 183, "query": "RuntimeError: Internal error: unresolved forward reference", "relevant": [388797924]}
+{"qid": 184, "query": "RuntimeError: Invalid argument: Slice size at index in gather op is out of range, must be within [, ), got .:", "relevant": [588137162]}
+{"qid": 185, "query": "RuntimeError: Invalid quantization params for op MAXIMUM at index in subgraph", "relevant": [540077862]}
+{"qid": 186, "query": "RuntimeError: JupyterLab failed to build", "relevant": [513238308, 842494956, 994033764]}
+{"qid": 187, "query": "RuntimeError: Method run failed due to: [ONNXRuntimeError] : : GENERAL ERROR : void onnxruntime::BroadcastIterator::Init(int64_t, int64_t) axis == || axis == largest was false. Attempting to broadcast an axis by a dimension other than . by", "relevant": [486198006]}
+{"qid": 188, "query": "RuntimeError: Multi-download failed.", "relevant": [1172115228]}
+{"qid": 189, "query": "RuntimeError: No function is registered for schema aten::native_batch_norm(Tensor input, Tensor? weight, Tensor? bias, Tensor? running_mean, Tensor? running_var, bool training, float momentum, float eps) -> (Tensor, Tensor, Tensor) on tensor type QuantizedCPUTensorId; available functions are CPUTensorId, CUDATensorId, MkldnnCPUTensorId, VariableTensorId", "relevant": [510409109]}
+{"qid": 190, "query": "RuntimeError: No functions are registered for schema aten::empty(int[] size, *, ScalarType? dtype=None, Layout? layout=None, Device? device=None, bool? pin_memory=None, MemoryFormat? memory_format=None) -> Tensor", "relevant": [476058860]}
+{"qid": 191, "query": "RuntimeError: No such file or directory", "relevant": [378939645]}
+{"qid": 192, "query": "RuntimeError: Not compiled with GPU support", "relevant": [788715851]}
+{"qid": 193, "query": "RuntimeError: NumDimensions(input) != ( != )Node number (GATHER) failed to prepare.", "relevant": [964587616]}
+{"qid": 194, "query": "RuntimeError: OrderedDict mutated during iteration", "relevant": [773065479]}
+{"qid": 195, "query": "RuntimeError: Python version >= required.", "relevant": [464194777]}
+{"qid": 196, "query": "RuntimeError: Regular TensorFlow ops are not supported by this interpreter. Make sure you the Flex delegate before inference.Node number (FlexSize) failed to prepare.", "relevant": [822171144]}
+{"qid": 197, "query": "RuntimeError: Setuptools downloading is disabled in conda build. Be sure to add all dependencies in the meta.yaml", "relevant": [100964062]}
+{"qid": 198, "query": "RuntimeError: TensorFlow device (GPU:) is being mapped to multiple CUDA devices ( now, and previously), which is not supported. This may be the result of providing different GPU configurations (ConfigProto.gpu_options, for example different visible_device_list) when creating multiple Sessions in the same process. This is not currently supported, see", "relevant": [599246334]}
+{"qid": 199, "query": "RuntimeError: The expanded size of the tensor () must match the existing size () at non-singleton dimension . Target sizes: [, , ]. Tensor sizes: [, ]", "relevant": [1086225992]}
+{"qid": 200, "query": "RuntimeError: The expanded size of the tensor () must match the existing size () at non-singleton dimension . at", "relevant": [251480998]}
+{"qid": 201, "query": "RuntimeError: The size of tensor a () must match the size of tensor b () at non-singleton dimension", "relevant": [342251364, 495555540, 532368035, 544892739, 545200978, 585067566, 785110377]}
+{"qid": 202, "query": "RuntimeError: Unable to create link (name already exists)", "relevant": [552718865]}
+{"qid": 203, "query": "RuntimeError: Unable to restore a layer of class Custom>MultiCategoryEncoding. Layers of class Custom>MultiCategoryEncoding require that the class be provided to the model loading code, either by registering the class using @keras.utils.register_keras_serializable on the class def and including that file in your program, or by passing the class in a keras.utils.CustomObjectScope that wraps this load call.", "relevant": [758377474]}
+{"qid": 204, "query": "RuntimeError: Unknown: no kernel image is available for execution on the device", "relevant": [787524059]}
+{"qid": 205, "query": "RuntimeError: [ONNXRuntimeError] : : GENERAL ERROR : This is an invalid model. Error: the graph is not acyclic.", "relevant": [463390428]}
+{"qid": 206, "query": "RuntimeError: both arguments to matmul need to be at least 1D, but they are 0D and 0D", "relevant": [813889717]}
+{"qid": 207, "query": "RuntimeError: cannot access '' file: Unknown error - at", "relevant": [309607970]}
+{"qid": 208, "query": "RuntimeError: createZerosLike: can't allocate zero gradient for a value without a type", "relevant": [310121968]}
+{"qid": 209, "query": "RuntimeError: cuDNN error: CUDNN_STATUS_INTERNAL_ERROR`", "relevant": [458933126]}
+{"qid": 210, "query": "RuntimeError: cuDNN error: CUDNN_STATUS_NOT_SUPPORTED. This error may appear if you passed in a non-contiguous input.", "relevant": [463904135, 676867129]}
+{"qid": 211, "query": "RuntimeError: cuda runtime error () : all CUDA-capable devices are busy or unavailable at", "relevant": [256965650]}
+{"qid": 212, "query": "RuntimeError: cuda runtime error () : an illegal memory access was encountered at", "relevant": [376876459]}
+{"qid": 213, "query": "RuntimeError: cuda runtime error () : invalid device function at", "relevant": [208016836]}
+{"qid": 214, "query": "RuntimeError: cuda runtime error () : out of memory at", "relevant": [236614433]}
+{"qid": 215, "query": "RuntimeError: cuda runtime error () : unknown error at", "relevant": [336049754]}
+{"qid": 216, "query": "RuntimeError: derivative for _thnn_binary_cross_entropy_backward is not implemented", "relevant": [429677272]}
+{"qid": 217, "query": "RuntimeError: did you use git submodule init? got missing taglib CMakeLists.txt at:", "relevant": [453976879]}
+{"qid": 218, "query": "RuntimeError: expected ) but found '' here:", "relevant": [828808475]}
+{"qid": 219, "query": "RuntimeError: expected device cuda: but got device cpu", "relevant": [650950830]}
+{"qid": 220, "query": "RuntimeError: expected scalar type Double but found Float", "relevant": [1007113991]}
+{"qid": 221, "query": "RuntimeError: expected scalar type Half but found Float", "relevant": [443450697]}
+{"qid": 222, "query": "RuntimeError: frobenius norm not supported for complex tensors", "relevant": [792385412]}
+{"qid": 223, "query": "RuntimeError: in-place operations can be only used on variables that don't share storage with any other variables, but detected that there are objects sharing it", "relevant": [250874165]}
+{"qid": 224, "query": "RuntimeError: invalid argument : out of range at", "relevant": [281998214]}
+{"qid": 225, "query": "RuntimeError: invalid hash value (expected \"\", got \"\")", "relevant": [278649797, 361138608]}
+{"qid": 226, "query": "RuntimeError: invalid spatial size of offset, expected height: %d width: %d, but got height: %d w", "relevant": [641927717]}
+{"qid": 227, "query": "RuntimeError: isDifferentiableType(variable.scalar_type()) INTERNAL ASSERT FAILED at \"\":, please report a bug to PyTorch.", "relevant": [762483807]}
+{"qid": 228, "query": "RuntimeError: isTensor() ASSERT FAILED at please report a bug to PyTorch. (toTensor at", "relevant": [453677307]}
+{"qid": 229, "query": "RuntimeError: length of scales must equal to channel", "relevant": [588139740]}
+{"qid": 230, "query": "RuntimeError: log2_vml_cpu not implemented for ''`", "relevant": [515872330]}
+{"qid": 231, "query": "RuntimeError: mm does not support automatic differentiation for outputs with complex dtype.", "relevant": [816857686]}
+{"qid": 232, "query": "RuntimeError: num_input_elements != num_output_elements ( != )Node number (RESHAPE) failed to prepare.", "relevant": [592522589]}
+{"qid": 233, "query": "RuntimeError: range.second - range.first == t.size() INTERNAL ASSERT FAILED at please report a bug to PyTorch. inconsistent range for TensorList output (copy_range at", "relevant": [622489827]}
+{"qid": 234, "query": "RuntimeError: shape '' is invalid for input of size", "relevant": [721713632, 991954625]}
+{"qid": 235, "query": "RuntimeError: size mismatch, m1: [ x ], m2: [ x ] at", "relevant": [371289384]}
+{"qid": 236, "query": "RuntimeError: sparse_.is_sparse() INTERNAL ASSERT FAILED at please report a bug to PyTorch.", "relevant": [578436025]}
+{"qid": 237, "query": "RuntimeError: split_with_sizes expects split_sizes to sum exactly to (input tensor's size at dimension ), but got split_sizes=[, , , ]", "relevant": [334068807]}
+{"qid": 238, "query": "RuntimeError: test_autograd failed! Received signal: SIGSEGV", "relevant": [495152630]}
+{"qid": 239, "query": "RuntimeError: torch.autograd.grad(outputs, inputs, grad_outputs) called inside torch.vmap. We do not support the case where any outputs are vmapped tensors (output is being vmapped over). Please call autograd.grad() outside torch.vmap or file a bug report with your use case.", "relevant": [823582118]}
+{"qid": 240, "query": "RuntimeError: unimplemented data type at", "relevant": [281878700]}
+{"qid": 241, "query": "RuntimeError: unsupported input to tensordot, got dims=", "relevant": [974734083]}
+{"qid": 242, "query": "RuntimeError: version_ <= kMaxSupportedFileFormatVersion INTERNAL ASSERT FAILED at please report a bug to PyTorch. Attempted to read a PyTorch file with version , but the maximum supported version for reading is . Your PyTorch installation may be too old. (init at", "relevant": [687403087]}
+{"qid": 243, "query": "RuntimeError: view size is not compatible with input tensor's size and stride (at least one dimension spans across two contiguous subspaces). Use .reshape(...) instead.", "relevant": [640042500]}
+{"qid": 244, "query": "SyntaxError: invalid syntax", "relevant": [273069981, 326460010, 341454491, 540511363, 580295534, 762262046, 792671597, 943221117]}
+{"qid": 245, "query": "SystemError: bad argument to internal function", "relevant": [869900264]}
+{"qid": 246, "query": "SystemError: initialization of _pywrap_tensorflow_internal raised unreported exception", "relevant": [249426714]}
+{"qid": 247, "query": "T7ReaderException: unknown object type typeidx:", "relevant": [909162836]}
+{"qid": 248, "query": "TypeError: \"\" must be string, not unicode", "relevant": [184665418, 211353600]}
+{"qid": 249, "query": "TypeError: \"\" parameter must be a scalar, dict or Series, but you passed a \"\"", "relevant": [323863440]}
+{"qid": 250, "query": "TypeError: '' does not have the buffer interface", "relevant": [111377818]}
+{"qid": 251, "query": "TypeError: '' has type str, but expected one of: bytes", "relevant": [443194509]}
+{"qid": 252, "query": "TypeError: '' object cannot be interpreted as an integer", "relevant": [174664322]}
+{"qid": 253, "query": "TypeError: '' object has no attribute ''", "relevant": [75408834]}
+{"qid": 254, "query": "TypeError: '' object is not iterable", "relevant": [192808187, 193823047, 217086408, 247980491, 566155753, 722923293, 924588876, 1165869135]}
+{"qid": 255, "query": "TypeError: '' object is not iterable`", "relevant": [461606096, 759784470]}
+{"qid": 256, "query": "TypeError: (intermediate value).argv is undefined", "relevant": [933204771]}
+{"qid": 257, "query": "TypeError: <module '' (namespace)> is a built-in module", "relevant": [148902982]}
+{"qid": 258, "query": "TypeError: Abstract value passed to `bool`, which requires a concrete value. The function to be transformed can't be traced at the required lev", "relevant": [539300050]}
+{"qid": 259, "query": "TypeError: An op outside of the function building code is being passed", "relevant": [576130300]}
+{"qid": 260, "query": "TypeError: Argument '' has incorrect type (expected spacy.tokens.doc.Doc, got spacy.tokens.span.Span)", "relevant": [244528000]}
+{"qid": 261, "query": "TypeError: Argument '' has incorrect type (expected spacy.vocab.Vocab, got str)", "relevant": [266111935]}
+{"qid": 262, "query": "TypeError: Can not convert a NoneType into a Tensor or Operation.", "relevant": [295048196]}
+{"qid": 263, "query": "TypeError: Cannot convert value <class ''> to a TensorFlow DType.", "relevant": [291595838]}
+{"qid": 264, "query": "TypeError: Cannot interpret '' as a data type", "relevant": [744536652]}
+{"qid": 265, "query": "TypeError: Caught TypeError in DataLoader worker process .", "relevant": [915819193]}
+{"qid": 266, "query": "TypeError: Caught TypeError in replica on device .", "relevant": [563351725]}
+{"qid": 267, "query": "TypeError: Couldn't build proto file into descriptor pool!", "relevant": [389130040]}
+{"qid": 268, "query": "TypeError: DataType float32 for attr '' not in list of allowed values: int32, int64", "relevant": [162108454]}
+{"qid": 269, "query": "TypeError: Exception encountered when calling layer \"\" (type", "relevant": [1058982152]}
+{"qid": 270, "query": "TypeError: Expected bool, got of type '' instead.", "relevant": [302038038]}
+{"qid": 271, "query": "TypeError: Expected int32, got 1e- of type '' instead.", "relevant": [514891889]}
+{"qid": 272, "query": "TypeError: Expected int32, got list containing Tensors of type '' instead.", "relevant": [206558123]}
+{"qid": 273, "query": "TypeError: Expected tuple, got str", "relevant": [398578378]}
+{"qid": 274, "query": "TypeError: File is not creatable since parent directory does not exist:", "relevant": [965250547]}
+{"qid": 275, "query": "TypeError: For this input type lists must contain either int or Ellipsis", "relevant": [302793995]}
+{"qid": 276, "query": "TypeError: Input '' of '' Op has type int64 that does not match expected type of int32.", "relevant": [116477677]}
+{"qid": 277, "query": "TypeError: Input must be a SparseTensor.", "relevant": [457032292]}
+{"qid": 278, "query": "TypeError: MultiIndex not supported here!", "relevant": [455451643]}
+{"qid": 279, "query": "TypeError: No matching signature found", "relevant": [510048782, 956648720]}
+{"qid": 280, "query": "TypeError: Only cupy arrays can be concatenated", "relevant": [285880295]}
+{"qid": 281, "query": "TypeError: Singleton array array(True) cannot be considered a valid collection.", "relevant": [588059745]}
+{"qid": 282, "query": "TypeError: Unable to convert function return value to a Python type! The signature was", "relevant": [489334233]}
+{"qid": 283, "query": "TypeError: Value passed to parameter '' has DataType float16 not in list of allowed values: float32", "relevant": [548990531]}
+{"qid": 284, "query": "TypeError: __call__() got an unexpected keyword argument ''", "relevant": [394136621, 419695807]}
+{"qid": 285, "query": "TypeError: __call__() missing required positional argument: ''", "relevant": [520516865]}
+{"qid": 286, "query": "TypeError: __cinit__() got an unexpected keyword argument ''", "relevant": [372645469]}
+{"qid": 287, "query": "TypeError: __init__() got an unexpected keyword argument ''", "relevant": [167260112, 175020464, 209065438, 224008379, 246265280, 420680570, 607800122, 691513394, 722567030, 929674491, 1092987989]}
+{"qid": 288, "query": "TypeError: __init__() got multiple values for argument ''", "relevant": [229607812, 990391734]}
+{"qid": 289, "query": "TypeError: __str__ returned non-string (type Error)", "relevant": [263360929]}
+{"qid": 290, "query": "TypeError: _amax_dispatcher() got an unexpected keyword argument ''", "relevant": [950632648]}
+{"qid": 291, "query": "TypeError: _pack_padded_sequence(): argument '' (position ) must be bool, not Tensor", "relevant": [451511300]}
+{"qid": 292, "query": "TypeError: a float is required", "relevant": [187634661]}
+{"qid": 293, "query": "TypeError: add_special_case() takes exactly positional arguments ( given)", "relevant": [356472816]}
+{"qid": 294, "query": "TypeError: branch_index must a Tensor, got <class ''>", "relevant": [852546179]}
+{"qid": 295, "query": "TypeError: c_compile_args() takes positional argument but were given", "relevant": [308295954]}
+{"qid": 296, "query": "TypeError: can't pickle _FFTModule objects", "relevant": [771149990]}
+{"qid": 297, "query": "TypeError: cannot do index indexing on <class ''> with these indexers [] of <class ''>", "relevant": [242802064]}
+{"qid": 298, "query": "TypeError: cannot handle this type -> object", "relevant": [473117426]}
+{"qid": 299, "query": "TypeError: cannot unpack non-iterable _EdgeDataLoaderIter object", "relevant": [865053283]}
+{"qid": 300, "query": "TypeError: cannot use a bytes pattern on a string-like object", "relevant": [184530617]}
+{"qid": 301, "query": "TypeError: data type \"\" not understood", "relevant": [209736546]}
+{"qid": 302, "query": "TypeError: descriptor '' of '' object needs an argument", "relevant": [204218220]}
+{"qid": 303, "query": "TypeError: dist must be a Distribution instance", "relevant": [133325122]}
+{"qid": 304, "query": "TypeError: dtype ''decimal.Decimal'' not understood", "relevant": [453781100]}
+{"qid": 305, "query": "TypeError: expected str, bytes or os.PathLike object, not NoneType", "relevant": [197539298, 956908130]}
+{"qid": 306, "query": "TypeError: expected str, bytes or os.PathLike object, not unicode", "relevant": [399360521]}
+{"qid": 307, "query": "TypeError: forward() got an unexpected keyword argument ''", "relevant": [546723867, 590610506]}
+{"qid": 308, "query": "TypeError: forward() missing required positional argument: ''", "relevant": [435597372, 724223029]}
+{"qid": 309, "query": "TypeError: forward() takes positional arguments but were given", "relevant": [437769603]}
+{"qid": 310, "query": "TypeError: function takes exactly argument ( given)", "relevant": [552044240]}
+{"qid": 311, "query": "TypeError: index is not a valid DatetimeIndex or PeriodIndex", "relevant": [396077456]}
+{"qid": 312, "query": "TypeError: int() argument must be a string, a bytes-like object or a number, not ''", "relevant": [413677775, 500926339, 717674020]}
+{"qid": 313, "query": "TypeError: iteration over a -d array", "relevant": [513080018]}
+{"qid": 314, "query": "TypeError: list indices must be integers or slices, not numpy.float32", "relevant": [613798678]}
+{"qid": 315, "query": "TypeError: list indices must be integers, not tuple", "relevant": [249810923]}
+{"qid": 316, "query": "TypeError: logsumexp(): argument '' must be int, not tuple", "relevant": [536068624]}
+{"qid": 317, "query": "TypeError: model_with_buckets() takes at least arguments ( given)", "relevant": [133794940]}
+{"qid": 318, "query": "TypeError: must be real number, not list", "relevant": [495798993]}
+{"qid": 319, "query": "TypeError: must be str, not int", "relevant": [333552799]}
+{"qid": 320, "query": "TypeError: mypyc classes can't have a metaclass", "relevant": [812879574]}
+{"qid": 321, "query": "TypeError: name_scope() takes exactly argument ( given)", "relevant": [199107667]}
+{"qid": 322, "query": "TypeError: non_max_suppression() got an unexpected keyword argument ''", "relevant": [401892776]}
+{"qid": 323, "query": "TypeError: not all arguments converted during string formatting", "relevant": [284061114, 360009988]}
+{"qid": 324, "query": "TypeError: object of type '' has no len()", "relevant": [614417240, 634711394, 680429474, 774832884, 865027196, 967680501]}
+{"qid": 325, "query": "TypeError: object() takes no parameters", "relevant": [910436327]}
+{"qid": 326, "query": "TypeError: object.__init__() takes no parameters", "relevant": [335484936]}
+{"qid": 327, "query": "TypeError: object.__new__() takes exactly one argument (the type to instantiate)", "relevant": [486179262]}
+{"qid": 328, "query": "TypeError: read_json() got an unexpected keyword argument ''", "relevant": [244250660]}
+{"qid": 329, "query": "TypeError: read_table() got an unexpected keyword argument ''", "relevant": [442938634]}
+{"qid": 330, "query": "TypeError: shift_tokens_right() missing required positional argument: ''", "relevant": [785245164]}
+{"qid": 331, "query": "TypeError: sqrt(): argument '' (position ) must be Tensor, not int", "relevant": [360238449]}
+{"qid": 332, "query": "TypeError: stat: path should be string, bytes, os.PathLike or integer, not NoneType", "relevant": [578281528]}
+{"qid": 333, "query": "TypeError: torch.cuda.FloatTensor constructor received an invalid combination of arguments - got (map), but expected one of:", "relevant": [305826938]}
+{"qid": 334, "query": "TypeError: type object argument after ** must be a mapping, not list", "relevant": [279246035]}
+{"qid": 335, "query": "TypeError: unhashable type: ''", "relevant": [957576754]}
+{"qid": 336, "query": "TypeError: unsupported type for timedelta seconds component: NoneType", "relevant": [799608608]}
+{"qid": 337, "query": "TypeError: zip argument # must support iteration", "relevant": [763273339]}
+{"qid": 338, "query": "UnexpectedTracerError: An UnexpectedTracerError was raised while inside a Haiku transformed function (see error above).", "relevant": [1122087447]}
+{"qid": 339, "query": "UnicodeDecodeError: '' codec can't decode byte in position : invalid start byte", "relevant": [290270804, 293356753]}
+{"qid": 340, "query": "UnicodeDecodeError: '' codec can't decode byte in position : ordinal not in range()", "relevant": [67318627, 119103105, 138978844, 187036532]}
+{"qid": 341, "query": "UnidentifiedImageError: cannot identify image file <_io.BytesIO object at >", "relevant": [633560365]}
+{"qid": 342, "query": "UnimplementedError: Generic conv implementation does not support grouped convolutions for now.", "relevant": [448326717]}
+{"qid": 343, "query": "UnknownError: Failed to get convolution algorithm. This is probably because cuDNN failed to initialize, so try looking to see if a warning log message was printed above. [Op:Conv2D]", "relevant": [439367203]}
+{"qid": 344, "query": "UnsatisfiableError: The following specifications were found to be incompatible with each other:", "relevant": [912532033]}
+{"qid": 345, "query": "ValueError: '' must either be an object ref or a list of object refs.", "relevant": [727520239]}
+{"qid": 346, "query": "ValueError: ('', '', '', '')", "relevant": [7823312]}
+{"qid": 347, "query": "ValueError: ('', Tuple(Discrete(), Discrete()), {'': (, ), '': (, )})", "relevant": [611811170]}
+{"qid": 348, "query": "ValueError: --single=DataFrame.join not understood. Value should be a valid path to a .rst or .ipynb file, or a valid pandas object (e.g. categorical.rst or pandas.DataFrame.head)", "relevant": [415647009]}
+{"qid": 349, "query": "ValueError: 1D data passed to a transformer that expects 2D data. Try to specify the column selection as a list of one item instead of a scalar.", "relevant": [454150611]}
+{"qid": 350, "query": "ValueError: All feature_columns must be _FeatureColumn instances. Given: SequenceNumericColumn(key='', shape=(,), default_value=, dtype=tf.float32, normalizer_fn=None)", "relevant": [614761787]}
+{"qid": 351, "query": "ValueError: Asking to return token_type_ids while setting add_special_tokens to False results in an undefined behavior. Please set add_special_tokens to True or set return_token_type_ids to None.", "relevant": [744308305]}
+{"qid": 352, "query": "ValueError: Attempt to convert a value (<6x6 sparse matrix of type ''numpy.float64''", "relevant": [447058203]}
+{"qid": 353, "query": "ValueError: Attempting to cap object store memory usage at bytes, but the minimum allowed is bytes.", "relevant": [828751992]}
+{"qid": 354, "query": "ValueError: Axis of input tensor should have a defined dimension, but is None. Full tensor shape: (None, None, None, None, ). Typically you need to pass a fully-defined `input_shape` argument to your first layer.", "relevant": [266393641]}
+{"qid": 355, "query": "ValueError: Can only compare identically-labeled Series objects", "relevant": [963535250]}
+{"qid": 356, "query": "ValueError: Cannot convert a partially known TensorShape to a Tensor: (?, )", "relevant": [192629852]}
+{"qid": 357, "query": "ValueError: Cannot feed value of shape (, ) for Tensor u'', which has shape ''", "relevant": [180716418]}
+{"qid": 358, "query": "ValueError: Cannot feed value of shape (, , , ) for Tensor '', which has shape ''**", "relevant": [745912697]}
+{"qid": 359, "query": "ValueError: Caught ValueError in DataLoader worker process .", "relevant": [738875074, 952193578]}
+{"qid": 360, "query": "ValueError: Could not evaluate WOM-1SUN", "relevant": [21656721]}
+{"qid": 361, "query": "ValueError: Could not find matching function to call loaded from the SavedModel. Got:", "relevant": [709744073]}
+{"qid": 362, "query": "ValueError: Currently parser depth is hard-coded to .", "relevant": [292983080]}
+{"qid": 363, "query": "ValueError: Dimensions must be equal, but are and for '' (op: '') with input shapes: [?,], [].", "relevant": [437692500]}
+{"qid": 364, "query": "ValueError: Error when checking model input: expected input_1 to have shape (None, ) but got array with shape (, )", "relevant": [254200545]}
+{"qid": 365, "query": "ValueError: Error when checking model target: the list of Numpy arrays that you are passing to your model is not the size the model expected. Expected to see array(s), but instead got the following list of arrays: [<tf.Tensor '' shape=(None, ) dtype=int64>]...", "relevant": [547149228]}
+{"qid": 366, "query": "ValueError: Error when checking target: expected dense_16 to have shape (None, ) but got array with shape (, )", "relevant": [291622718]}
+{"qid": 367, "query": "ValueError: Error when checking target: expected dense_3 to have shape (,) but got array with shape (,)", "relevant": [343624727]}
+{"qid": 368, "query": "ValueError: Expected an object of type `Trackable`, such as `tf.Module` or a subclass of the `Trackable` class, for export. Got DistilBertForTokenClassification(", "relevant": [1126058073]}
+{"qid": 369, "query": "ValueError: Expected more than value per channel when training, got input size torch.Size([, ])", "relevant": [729008385]}
+{"qid": 370, "query": "ValueError: Expected scalar shape for saw shape: (?,).", "relevant": [546176002]}
+{"qid": 371, "query": "ValueError: Failed to convert a NumPy array to a Tensor (Unsupported object type NAType).", "relevant": [562190055]}
+{"qid": 372, "query": "ValueError: Failed to find data adapter that can handle input: <class ''>, <class ''>", "relevant": [555093994]}
+{"qid": 373, "query": "ValueError: Graph disconnected: cannot obtain value for tensor Tensor(\"\", shape=(?, , , ), dtype=float32) at layer \"\". The following previous layers were accessed without issue: ['', '', '', '', '', '']", "relevant": [463800352]}
+{"qid": 374, "query": "ValueError: Here is a summary of the problems encountered when running the examples", "relevant": [181856300]}
+{"qid": 375, "query": "ValueError: If specifying TensorSpec names for nested structures, either zero or all names have to be specified.", "relevant": [636667456]}
+{"qid": 376, "query": "ValueError: Input of layer encoder1_ is incompatible with the layer: expected ndim=, found ndim=. Full shape received: (None, , , )", "relevant": [797105742]}
+{"qid": 377, "query": "ValueError: Invalid tensors '' were found.", "relevant": [412321664]}
+{"qid": 378, "query": "ValueError: Iteration of zero-sized operands is not enabled", "relevant": [207011491]}
+{"qid": 379, "query": "ValueError: Length mismatch: Expected axis has elements, new values have elements", "relevant": [313160271, 561673055]}
+{"qid": 380, "query": "ValueError: Length of values does not match length of index", "relevant": [191622568]}
+{"qid": 381, "query": "ValueError: Metadata mismatch found in `from_delayed`.", "relevant": [499000483]}
+{"qid": 382, "query": "ValueError: Need at least one array to concatenate", "relevant": [669367643]}
+{"qid": 383, "query": "ValueError: Need at least two and fewer than () array objects.", "relevant": [124284040]}
+{"qid": 384, "query": "ValueError: No gradients provided for any variable: ['', '', '', '', '', '', '', '', '', '', ''].", "relevant": [601824880]}
+{"qid": 385, "query": "ValueError: No gradients provided for any variable: ['', '', '', ..........]", "relevant": [740525316]}
+{"qid": 386, "query": "ValueError: No trainable variables were accessed while the function was being computed.", "relevant": [284846410]}
+{"qid": 387, "query": "ValueError: Not able to read records in the JSON file at You should probably indicate the field of the JSON file containing your records. This JSON file contain the following fields: ['']. Select the correct one and provide it as `field=''` to the dataset loading method.", "relevant": [1046667845]}
+{"qid": 388, "query": "ValueError: Not all divisions are known, can't align partitions. Please use `set_index` to set the index.", "relevant": [333729931]}
+{"qid": 389, "query": "ValueError: Number of input features has changed from to between calls to partial_fit! Try setting n_components to a fixed value. Commenting out the condition check produces expected result.", "relevant": [242230645]}
+{"qid": 390, "query": "ValueError: Only binary classification is supported. Provided labels [].", "relevant": [165218789]}
+{"qid": 391, "query": "ValueError: Only call `sigmoid_cross_entropy_with_logits` with named arguments (labels=..., logits=..., ...)", "relevant": [205277769]}
+{"qid": 392, "query": "ValueError: Please install nodejs + and npm before continuing installation. nodejs may be installed using conda or directly from the nodejs website.", "relevant": [533090645]}
+{"qid": 393, "query": "ValueError: Please install nodejs + and npm before continuing. nodejs may be installed using conda or directly from the nodejs website.", "relevant": [352016342]}
+{"qid": 394, "query": "ValueError: Python inputs incompatible with input_signature:", "relevant": [1183300111]}
+{"qid": 395, "query": "ValueError: Schema in was different.", "relevant": [319251361]}
+{"qid": 396, "query": "ValueError: Target size (torch.Size([, , ])) must be the same as input size (torch.Size([, , ]))", "relevant": [656352008]}
+{"qid": 397, "query": "ValueError: Tensor is not found in checkpoint", "relevant": [364678422]}
+{"qid": 398, "query": "ValueError: The first argument of bincount must be non-negative", "relevant": [84467495]}
+{"qid": 399, "query": "ValueError: The given object is not an Optimizer instance. Given: <function get_stepw_decay_optimizer at >", "relevant": [341299688]}
+{"qid": 400, "query": "ValueError: The inference_input_type and inference_output_type must be tf.float32.", "relevant": [794516347]}
+{"qid": 401, "query": "ValueError: The name \"\" is used times in the model. All layer names should be unique.", "relevant": [709685246]}
+{"qid": 402, "query": "ValueError: The number of classes in labels is different from that in y_pred. Classes found in labels: [ ]", "relevant": [581349211]}
+{"qid": 403, "query": "ValueError: The truth value of an array with more than one element is ambiguous. Use a.any() or a.all()", "relevant": [773904681]}
+{"qid": 404, "query": "ValueError: TracedModules don't support parameter sharing between modules", "relevant": [466275578]}
+{"qid": 405, "query": "ValueError: Unable to create group (no write intent on file)", "relevant": [470800169]}
+{"qid": 406, "query": "ValueError: Unknown label type: array([ . , , . , . ])", "relevant": [116184715]}
+{"qid": 407, "query": "ValueError: Unknown layer: BatchNorm_", "relevant": [413354832]}
+{"qid": 408, "query": "ValueError: Unknown metric function: CustomMetric occurs when trying to load a tf saved model using tf.keras.models.load_model with a custom metric. If you look at the code for load_model, it is clear the load_model currently ignores the custom_objects dict for the tf saved model format.", "relevant": [511545401]}
+{"qid": 409, "query": "ValueError: Unsupported jac definition.", "relevant": [326335609]}
+{"qid": 410, "query": "ValueError: You are trying to load a weight file containing layers into a model with layers.", "relevant": [384233448]}
+{"qid": 411, "query": "ValueError: Your are tryign to merge on int64 and object columns, If you wish to proceed you should use pd.concat", "relevant": [381434320]}
+{"qid": 412, "query": "ValueError: [E084] Error assigning label ID to span: not in StringStore.", "relevant": [385884731]}
+{"qid": 413, "query": "ValueError: `Checkpoint` was expecting a trackable object (an object derived from `TrackableBase`), got <function train_test.<locals>.Discriminator at >. If you believe this object should be trackable (i.e. it is part of the TensorFlow Python API and manages state), please open an issue.", "relevant": [890965729]}
+{"qid": 414, "query": "ValueError: `handle` is not available outside the replica context or a `tf.distribute.Strategy.update()` call.", "relevant": [441324975]}
+{"qid": 415, "query": "ValueError: array must not contain infs or NaNs", "relevant": [147244936, 543002894]}
+{"qid": 416, "query": "ValueError: assignment destination is read-only", "relevant": [126717707, 309196942]}
+{"qid": 417, "query": "ValueError: axes don't match array", "relevant": [488833918]}
+{"qid": 418, "query": "ValueError: bad value(s) in fds_to_keep", "relevant": [778718987]}
+{"qid": 419, "query": "ValueError: bins must be monotonically increasing or decreasing", "relevant": [412132301]}
+{"qid": 420, "query": "ValueError: buffer source array is read-only", "relevant": [365638322, 640954927]}
+{"qid": 421, "query": "ValueError: cannot convert to ''-dtype NumPy array with missing values. Specify an appropriate '' for this dtype.", "relevant": [673769628]}
+{"qid": 422, "query": "ValueError: cannot reshape array of size into shape (,)", "relevant": [210596046]}
+{"qid": 423, "query": "ValueError: could not convert string to float: ''", "relevant": [585248284]}
+{"qid": 424, "query": "ValueError: error encountered in SVD, check that missing values are in the same places at each time and that all the values are not missing", "relevant": [490487597]}
+{"qid": 425, "query": "ValueError: error:060800A3:digital envelope routines:EVP_DigestInit_ex:disabled for fips", "relevant": [839067963]}
+{"qid": 426, "query": "ValueError: failed to initialize intent(inout) array -- input not fortran contiguous", "relevant": [132879497]}
+{"qid": 427, "query": "ValueError: in user code:", "relevant": [864596920, 1081398002]}
+{"qid": 428, "query": "ValueError: input must be a square array", "relevant": [67397194]}
+{"qid": 429, "query": "ValueError: intervals must all be closed on the same side", "relevant": [462984789]}
+{"qid": 430, "query": "ValueError: invalid version number ''", "relevant": [426243789]}
+{"qid": 431, "query": "ValueError: invalid width - (must be > )", "relevant": [153234649]}
+{"qid": 432, "query": "ValueError: missing values must be missing in the same location both left and right sides", "relevant": [298350832]}
+{"qid": 433, "query": "ValueError: need at least one array to concatenate.", "relevant": [930032842]}
+{"qid": 434, "query": "ValueError: no field of name", "relevant": [288189905]}
+{"qid": 435, "query": "ValueError: not enough values to unpack (expected , got )", "relevant": [435918573]}
+{"qid": 436, "query": "ValueError: operands could not be broadcast together with shapes (,) (,)", "relevant": [527304893]}
+{"qid": 437, "query": "ValueError: operation on closed file", "relevant": [440354557]}
+{"qid": 438, "query": "ValueError: optimizer got an empty parameter list", "relevant": [833384993]}
+{"qid": 439, "query": "ValueError: pos_label= is not a valid label: array([-, ])", "relevant": [15954444]}
+{"qid": 440, "query": "ValueError: setting an array element with a sequence", "relevant": [331022488, 987989495]}
+{"qid": 441, "query": "ValueError: shapes (,) and (,) not aligned: (dim ) != (dim )", "relevant": [350215563, 431393231]}
+{"qid": 442, "query": "ValueError: slice index of dimension out of bounds. for '' (op: '') with input shapes: [?,], [], [], [] and with computed input tensors: input[] = < >, input[] = < >, input[] = < >.", "relevant": [526907277]}
+{"qid": 443, "query": "ValueError: target_tensors argument is not supported when executing eagerly", "relevant": [654301300]}
+{"qid": 444, "query": "ValueError: tf.function-decorated function tried to create variables on non-first call.", "relevant": [421974226]}
+{"qid": 445, "query": "ValueError: too many values to unpack (expected )", "relevant": [286424777, 558456821]}
+{"qid": 446, "query": "ValueError: underlying buffer has been detached", "relevant": [137751867]}
+{"qid": 447, "query": "ValueError: variable encoding field is specified without a type; the type cannot be inferred because it does not match any column in the data.", "relevant": [915044155]}
+{"qid": 448, "query": "WindowsError: [Error ] Access is denied", "relevant": [160407415, 173326736]}
+{"qid": 449, "query": "_RuntimeError: Broken toolchain: cannot link a simple C program_", "relevant": [199975166]}
+{"qid": 450, "query": "_mysql_exceptions.OperationalError: (, '')", "relevant": [651736670]}
+{"qid": 451, "query": "airflow.exceptions.AirflowException: Celery command failed on host: hotdoc-airflow-worker-.hotdoc-airflow-worker.hotdoc-airflow-staging.svc.cluster.local", "relevant": [944071548]}
+{"qid": 452, "query": "argparse.ArgumentError: argument conflicting option strings: -h, --help", "relevant": [788897079]}
+{"qid": 453, "query": "catalogue.RegistryError: [E893] Could not find function '' in function registry ''. If you're using a custom function, make sure the code is available. If the function is provided by a third-party package, e.g. spacy-transformers, make sure the package is installed in your environment.", "relevant": [871172699]}
+{"qid": 454, "query": "conda.CondaMultiError: This transaction has incompatible packages due to a shared path.", "relevant": [335246767]}
+{"qid": 455, "query": "conda._vendor.auxlib.exceptions.ValidationError: Invalid value for timestamp", "relevant": [263749802]}
+{"qid": 456, "query": "conda.exceptions.CondaRuntimeError: Runtime error: Invalid index file: Missing dependencies for SOCKS support.", "relevant": [183628285, 199446734]}
+{"qid": 457, "query": "conda.exceptions.CondaRuntimeError: Runtime error: RuntimeError: Runtime error: Connection error: HTTPSConnectionPool(host='', port=): Max retries exceeded with url: (Caused by ProtocolError('', ConnectionResetError(, ''))):", "relevant": [185384591]}
+{"qid": 458, "query": "conda.exceptions.UnsatisfiableError: The following specifications were found to be in conflict:", "relevant": [260661529]}
+{"qid": 459, "query": "elasticsearch.exceptions.NotFoundError: TransportError(, u'')", "relevant": [156268443]}
+{"qid": 460, "query": "google.protobuf.message.DecodeError: Error parsing message", "relevant": [321400384, 381796803]}
+{"qid": 461, "query": "google.protobuf.text_format.ParseError: : : Expected identifier or number.", "relevant": [239013003]}
+{"qid": 462, "query": "java.io.IOException: Failed on local exception: java.net.SocketException: Network is unreachable; Host Details : local host is: \"\"; destination host is: \"\":;", "relevant": [258404142]}
+{"qid": 463, "query": "java.lang.IllegalArgumentException: Internal error: Failed to run on the given Interpreter:", "relevant": [760317273]}
+{"qid": 464, "query": "java.lang.IllegalArgumentException: No OpKernel was registered to support Op '' with these attrs. Registered devices: [CPU], Registered kernels:", "relevant": [236966824, 292193371]}
+{"qid": 465, "query": "java.lang.IllegalArgumentException: Output error: Shape of output target [, , ] does not match with the shape of the Tensor [, , , ].", "relevant": [331872167]}
+{"qid": 466, "query": "java.lang.NullPointerException: Internal error: Can not allocate memory for the given inputs: num_input_elements != num_output_elements ( != )", "relevant": [332715351]}
+{"qid": 467, "query": "java.lang.RuntimeException: Unable to start activity java.lang.IllegalArgumentException: Invalid handle to Interpreter.", "relevant": [345855219]}
+{"qid": 468, "query": "java.lang.UnsatisfiedLinkError: dlopen failed: cannot locate symbol \"\" referenced by \"\"...", "relevant": [749760841]}
+{"qid": 469, "query": "java.lang.UnsatisfiedLinkError: dlopen failed: library \"\" not found", "relevant": [588198626]}
+{"qid": 470, "query": "mlflow.utils.process.ShellCommandException: Non-zero exitcode: -", "relevant": [537552030]}
+{"qid": 471, "query": "pandas.errors.InvalidIndexError: cannot handle overlapping indices; use IntervalIndex.get_indexer_non_unique", "relevant": [1116503401]}
+{"qid": 472, "query": "pip._vendor.pyparsing.ParseException: Expected stringEnd (at char ), (line:, col:)", "relevant": [184096524]}
+{"qid": 473, "query": "pyasn1.error.PyAsn1Error: Type TagSet(Tag(tagClass=, tagFormat=, tagId=)) n", "relevant": [104787813]}
+{"qid": 474, "query": "pygpu.gpuarray.GpuArrayException: cuMemAlloc: CUDA_ERROR_OUT_OF_MEMORY: out of memory", "relevant": [302464573]}
+{"qid": 475, "query": "ray.exceptions.RayActorError: The actor died unexpectedly before finishing this task.", "relevant": [769331388]}
+{"qid": 476, "query": "ray.exceptions.RayConnectionError: Ray has not been started yet. You can start Ray with ''.", "relevant": [588829466]}
+{"qid": 477, "query": "ray.tune.error.TuneError: Unknown trainable: A3C", "relevant": [293012229]}
+{"qid": 478, "query": "ray.worker.RayGetError: Could not get objectid ObjectID(ab80a1db968cea3531567c226177e42b135b7aa0). It was created by remote function \u001b[31m<unknown>\u001b[39m which failed with:", "relevant": [279207640]}
+{"qid": 479, "query": "redis.exceptions.ConnectionError: Error connecting to b'':. Connection refused.", "relevant": [237035081]}
+{"qid": 480, "query": "redis.exceptions.ConnectionError: Error while reading from socket: (, '')", "relevant": [321790210]}
+{"qid": 481, "query": "redis.exceptions.ResponseError: Invalid argument '' for CONFIG SET '' - The operating system is not able to handle the specified number of clients, try with", "relevant": [829739891]}
+{"qid": 482, "query": "redis.exceptions.ResponseError: The operating system is not able to handle the specified number of clients, try with -", "relevant": [744397984]}
+{"qid": 483, "query": "setuptools.sandbox.UnpickleableException: , ), '', AssertionError(''), <traceback object at >)", "relevant": [472745762]}
+{"qid": 484, "query": "sqlite3.OperationalError: table \"\" already exists", "relevant": [363220728]}
+{"qid": 485, "query": "subprocess.CalledProcessError: Command", "relevant": [121833418]}
+{"qid": 486, "query": "subprocess.CalledProcessError: Command ''cmake''--build''.''--target''install''--config''Release''--''-j'''' returned non-zero exit status", "relevant": [462620581]}
+{"qid": 487, "query": "subprocess.CalledProcessError: Command ''cmake''--build''.''--target''install''--config''Release''--''-j'''' returned non-zero exit status .", "relevant": [488606419]}
+{"qid": 488, "query": "subprocess.CalledProcessError: Command returned non-zero exit status -", "relevant": [331554598]}
+{"qid": 489, "query": "subprocess.CalledProcessError: Command returned non-zero exit status .", "relevant": [419212923, 500020428, 579872133, 1107084316]}
+{"qid": 490, "query": "tarfile.ReadError: file could not be opened successfully", "relevant": [69806565]}
+{"qid": 491, "query": "tensorflow.python.framework.errors.DeadlineExceededError: Timed out waiting for notification", "relevant": [172620278]}
+{"qid": 492, "query": "tensorflow.python.framework.errors_impl.AbortedError: Operation received an exception:Status: , message: could not create a concat primitive descriptor, in file", "relevant": [317695050]}
+{"qid": 493, "query": "tensorflow.python.framework.errors_impl.DataLossError: file is too short to be an sstable", "relevant": [414975901]}
+{"qid": 494, "query": "tensorflow.python.framework.errors_impl.FailedPreconditionError: Table not initialized.", "relevant": [334234243]}
+{"qid": 495, "query": "tensorflow.python.framework.errors_impl.FailedPreconditionError: root error(s) found.", "relevant": [684291168]}
+{"qid": 496, "query": "tensorflow.python.framework.errors_impl.InternalError: Dst tensor is not initialized.", "relevant": [346014193]}
+{"qid": 497, "query": "tensorflow.python.framework.errors_impl.InternalError: Failed launching ResizeNearestNeighbor [Op:ResizeNearestNeighbor]", "relevant": [650301598]}
+{"qid": 498, "query": "tensorflow.python.framework.errors_impl.InternalError: Invalid tape state.", "relevant": [520892831]}
+{"qid": 499, "query": "tensorflow.python.framework.errors_impl.InternalError: cuBlas call failed status =", "relevant": [404141654]}
+{"qid": 500, "query": "tensorflow.python.framework.errors_impl.InternalError: cudaGetDevice() failed. Status: CUDA driver version is insufficient for CUDA runtime version", "relevant": [468298821]}
+{"qid": 501, "query": "tensorflow.python.framework.errors_impl.InvalidArgumentError: '' argument to TF_GraphCopyFunction cannot be null", "relevant": [647157170]}
+{"qid": 502, "query": "tensorflow.python.framework.errors_impl.InvalidArgumentError: Assign requires shapes of both tensors to match. lhs shape= [] rhs shape= []", "relevant": [297691711, 349022621]}
+{"qid": 503, "query": "tensorflow.python.framework.errors_impl.InvalidArgumentError: Conv3DBackpropInput: input and out_backprop must have the same batch size", "relevant": [295999715]}
+{"qid": 504, "query": "tensorflow.python.framework.errors_impl.InvalidArgumentError: Default AvgPoolingOp only supports NHWC.", "relevant": [284324137]}
+{"qid": 505, "query": "tensorflow.python.framework.errors_impl.InvalidArgumentError: Dimension in both shapes must be equal, but are and for '' (op: '') with input shapes: [,], [,].", "relevant": [343983965]}
+{"qid": 506, "query": "tensorflow.python.framework.errors_impl.InvalidArgumentError: Return readvariableop -> ReadVariableOp:value: is not found.", "relevant": [658095430]}
+{"qid": 507, "query": "tensorflow.python.framework.errors_impl.InvalidArgumentError: Shape must be rank but is rank for '' (op: '') with input shapes: [?,,,], [,,,], [,,,], [,,,], [,,,].", "relevant": [340310854]}
+{"qid": 508, "query": "tensorflow.python.framework.errors_impl.InvalidArgumentError: Stride must be in [, window_size).", "relevant": [334570747]}
+{"qid": 509, "query": "tensorflow.python.framework.errors_impl.InvalidArgumentError: You must feed a value for placeholder tensor '' with dtype float and shape [?,]", "relevant": [473961866]}
+{"qid": 510, "query": "tensorflow.python.framework.errors_impl.InvalidArgumentError: assertion failed: [Unable to decode bytes as JPEG, PNG, or GIF]", "relevant": [257784000]}
+{"qid": 511, "query": "tensorflow.python.framework.errors_impl.NotFoundError:", "relevant": [239478260]}
+{"qid": 512, "query": "tensorflow.python.framework.errors_impl.NotFoundError: Failed to create a directory: No such file or directory", "relevant": [318439850]}
+{"qid": 513, "query": "tensorflow.python.framework.errors_impl.NotFoundError: FindFirstFile failed for: :", "relevant": [477671791]}
+{"qid": 514, "query": "tensorflow.python.framework.errors_impl.NotFoundError: Function Dataset_interleave_TFRecordExampleAdapter.dataset_from_filename_4 is not defined.", "relevant": [405596558]}
+{"qid": 515, "query": "tensorflow.python.framework.errors_impl.NotFoundError: Key Variable not found in checkpoint", "relevant": [382333278]}
+{"qid": 516, "query": "tensorflow.python.framework.errors_impl.NotFoundError: No such file or directory", "relevant": [617314043, 639397347]}
+{"qid": 517, "query": "tensorflow.python.framework.errors_impl.NotFoundError: not found [Op:MatMul] name:", "relevant": [542574877]}
+{"qid": 518, "query": "tensorflow.python.framework.errors_impl.OperatorNotAllowedInGraphError: in converted code:", "relevant": [534519029]}
+{"qid": 519, "query": "tensorflow.python.framework.errors_impl.ResourceExhaustedError: OOM when allocating tensor with shape[,,,] and type float on by allocator GPU_0_bfc", "relevant": [296641906]}
+{"qid": 520, "query": "tensorflow.python.framework.errors_impl.UnavailableError: failed to connect to all addresses", "relevant": [611448536]}
+{"qid": 521, "query": "tensorflow.python.framework.errors_impl.UnimplementedError: TensorArray has size zero, but element shape <unknown> is not fully defined. Currently only static shapes are supported when packing zero-size TensorArrays.", "relevant": [254538289]}
+{"qid": 522, "query": "urllib.error.HTTPError: HTTP Error : Service Unavailable: Back-end server is at capacity", "relevant": [684616761]}
+{"qid": 523, "query": "urllib.error.URLError: <urlopen error [Errno ] Connection refused>", "relevant": [212350095]}
+{"qid": 524, "query": "urllib3.exceptions.SSLError: Can't connect to HTTPS URL because the SSL module is not available.", "relevant": [538914799]}
