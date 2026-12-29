@@ -2,14 +2,14 @@
 
 Paste a Python error from the ML stack, and get back the resolved GitHub issues where someone fixed it, plus an answer that cites those threads.
 
-It searches 4,469 issues and 21,606 comments from 30 ML repositories, including PyTorch, TensorFlow, pandas, NumPy, scikit-learn, Hugging Face Transformers, JAX and Ray. Every retrieval change was measured on held-out test sets, and each score in this README has a 95% confidence interval.
+It searches 11,709 issues and 54,220 comments from 27 ML repositories, including PyTorch, TensorFlow, pandas, NumPy, scikit-learn, Hugging Face Transformers, JAX and Ray. Every retrieval change was measured on held-out test sets, and every saved run has 95% confidence intervals.
 
 **About the size.** This corpus is a deliberately small test slice. It's used to build and measure the architecture before scaling it to a much larger corpus, and nothing in the design depends on it staying small:
 - Search runs on database indexes (GIN for full text, HNSW for vectors).
 - The reranker always reads at most 100 candidates, however large the corpus is.
 - Embedding is incremental, so only new issues are embedded.
 
-A larger corpus has more near-misses to rank past, so the scores will be measured again at that size.
+A larger corpus has more near-misses to rank past, so the scores are measured again as it grows. The first measurements used 4,469 issues, and today's use 11,709.
 
 ## How it works
 
@@ -25,7 +25,7 @@ The parts below describe each step in more detail.
 
 **Data, in SQL** (`db/`)
 - `transform_issues.sql` turns the raw snapshot into clean tables. The snapshot has one row per issue, holding a JSON array of events. The transform:
-  - keeps the 30 repositories;
+  - keeps the chosen ML repositories (30 are listed; the part loaded so far has issues from 27 of them);
   - orders events by their parsed time rather than their position;
   - works out each issue's state, author and closer;
   - writes its comments into `issue_comments`.
@@ -52,6 +52,29 @@ The parts below describe each step in more detail.
 
 All numbers below are on test sets. Every change was tuned on separate dev sets first.
 
+### Today's pipeline, on 11,709 issues
+
+`eval/styles-test2.jsonl` has 435 queries from 78 groups of issues that share an error (67 of them have tracebacks, 72 have descriptions). Up to 3 issues from each group become queries, each written up to three ways: its error line, its traceback, or its description in plain English. The issue a query came from is removed from its answers, so a hit is always a different issue with the same error.
+
+| Pipeline | Error line (172) | Traceback (119) | Description (144) |
+|---|---|---|---|
+| Keyword | 0.367 | 0.370 | 0.063 |
+| Vector | 0.715 | 0.717 | 0.085 |
+| Hybrid | 0.764 | 0.751 | 0.088 |
+| + cross-encoder reranker | 0.881 | 0.870 | 0.088 |
+| + LLM query rewriting | 0.881 | 0.870 | 0.258 |
+| 95% CI of the last row | 0.826–0.929 | 0.802–0.930 | 0.184–0.339 |
+
+Each number is Recall@10. Scores are averaged per group, and confidence intervals resample whole groups. The reranker only runs on queries that contain an exception line, and rewriting only runs on queries that don't. That's why each one leaves the other columns unchanged.
+
+On error lines, hybrid beats vector search on Recall@10 but not on MRR@10, which rewards ranking a right answer first (0.510 against 0.563). Both gaps are within the noise. The reranker lifts MRR@10 to 0.744.
+
+Tracebacks score almost the same as error lines because a traceback is searched by its exception lines, which are usually just that one line.
+
+### How it got there, on the first 4,469 issues
+
+These two tables show what each change gained. They can't be compared with the table above, because both the corpus and the queries are different.
+
 **Error lines** (`eval/queries.jsonl`, 200 queries, frozen). Each query is an exception line with user-specific parts masked out: paths, quoted strings and numbers. The right answers are all the issues containing the same masked line. Because the query text also appears in the target issue, this set is the easier one.
 
 | Search | Recall@10 | 95% CI | MRR@10 | Median latency |
@@ -66,31 +89,30 @@ Two changes made the jump from 0.564 to 0.928, each kept only after a measured g
 - **Keyword scoring:** the score now divides by how spread out the matching words are (`ts_rank_cd` flag 4, picked in a sweep of six settings). The old score favoured long issues.
 - **Embedding:** exception lines are moved to the front of each embedded issue, so the model's 512-token cut no longer drops them.
 
-Two more changes made long pastes faster without changing any score: searching a paste by its exception lines, and capping the keyword query at its 50 rarest words.
+Two more changes made long pastes faster without changing any score on this set: searching a paste by its exception lines, and capping the keyword query at its 50 rarest words.
 
-**Three query styles** (`eval/styles-test.jsonl`, 218 queries from 25 groups of issues that share an error). One issue's text becomes the query, written three ways. That issue is then removed from the answers, so a hit is always a different issue with the same error.
+**Three query styles** (`eval/styles-test.jsonl`, 218 queries from 25 groups). The queries are built and scored the same way as in the 11,709-issue table, but without the limit of 3 issues per group.
 
 | Pipeline | Error line (84) | Traceback (65) | Description (69) |
 |---|---|---|---|
-| Hybrid | 0.616 | 0.431 | 0.082 |
-| Tracebacks searched by their exception lines | 0.616 | 0.672 | 0.082 |
-| + cross-encoder reranker | 0.764 | 0.791 | 0.082 |
-| + LLM query rewriting | 0.764 | 0.791 | 0.205 |
-| 95% CI of the last row | 0.690–0.835 | 0.706–0.867 | 0.123–0.293 |
+| Hybrid | 0.717 | 0.429 | 0.076 |
+| Tracebacks searched by their exception lines | 0.717 | 0.711 | 0.076 |
+| + cross-encoder reranker | 0.864 | 0.817 | 0.076 |
+| + LLM query rewriting | 0.864 | 0.817 | 0.187 |
+| 95% CI of the last row | 0.750–0.958 | 0.680–0.936 | 0.084–0.308 |
 
-Each number is Recall@10. Scores are averaged per group, and confidence intervals resample whole groups. The reranker only runs on queries that contain an exception line, and rewriting only runs on queries that don't. That's why each one leaves the other columns unchanged.
+### How it's measured
 
-**How it's measured**
-- **Dev sets for tuning:** experiments run on `eval/dev.jsonl` and `eval/styles-dev.jsonl`. The test sets are used only for final reports, and `eval/queries.jsonl` is never edited.
-- **The keep rule:** a change is kept only when its gain on the dev set is larger than the noise. That gain is a paired, per-query difference against the previous run, with a 95% bootstrap interval (10,000 resamples).
-- **Every run is saved:** each run writes a JSON file to `eval/runs/`, with per-query scores, confidence intervals and latency. Any number above can be checked there.
+- **Dev sets for tuning:** experiments run on `eval/styles-dev2.jsonl` and `eval/dev2.jsonl` (`eval/styles-dev.jsonl` and `eval/dev.jsonl` before the corpus grew). The test sets are used only for final reports. `eval/queries.jsonl` and `eval/styles-test2.jsonl` are frozen; `eval/styles-test.jsonl` was rebuilt once, to fix how tracebacks were extracted, and the table uses only the rebuilt version.
+- **The keep rule:** a change is kept only when its gain on the dev set is larger than the noise and no query style clearly gets worse. The gain is a paired difference against the best run so far, with a 95% bootstrap interval (10,000 resamples).
+- **Every run is saved:** each run writes a JSON file to `eval/runs/`, with per-query scores, confidence intervals and latency. Any number above can be checked there. The style tables use the averages under `groups`.
 
 ## Limitations
 
-- **Descriptions are still hard.** Recall@10 is 0.205, because a guessed error line is often wrong.
+- **Descriptions are still hard.** Recall@10 is 0.258, because a guessed error line is often wrong.
 - **The reranker is slow on a laptop CPU:** about 9 s per query. An answer takes 30–60 s end to end.
 - **Answers aren't scored yet.** So far they've only been checked by hand on a few queries.
-- **The corpus is a small, fixed slice for now** (see "About the size"), taken from a snapshot that ends in March 2022.
+- **The corpus is still a small, fixed slice** (see "About the size"), taken from a snapshot that ends in March 2022.
 
 
 ## Layout

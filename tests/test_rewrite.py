@@ -5,6 +5,7 @@ import pytest
 
 import scripts.eval_retrieval as runner
 from engine import llm, rewrite
+from engine import rerank as reranker
 from engine.embed import embed_missing
 from engine.search import search
 from tests.helpers import add_issue
@@ -118,3 +119,40 @@ def test_load_guesses_rerun_asks_nothing(tmp_path, monkeypatch, fake_llm):
     runner.load_guesses([{"qid": 1, "query": DESCRIPTION}])
     runner.load_guesses([{"qid": 1, "query": DESCRIPTION}])
     assert fake_llm.asked == [DESCRIPTION]
+
+
+def test_load_guesses_keeps_what_arrived_before_a_failure(tmp_path, monkeypatch, fake_llm):
+    monkeypatch.setattr(runner, "GUESSES", tmp_path / "guesses.jsonl")
+    monkeypatch.setattr(runner, "PACE_S", 0)
+    second = "Saving the model crashes on a full disk."
+    queries = [{"qid": 1, "query": DESCRIPTION}, {"qid": 2, "query": second}]
+    answers = llm.complete
+
+    def down_for_second(instructions, text):
+        if text == second:
+            raise RuntimeError("Gemini is down")
+        return answers(instructions, text)
+
+    monkeypatch.setattr(llm, "complete", down_for_second)
+    with pytest.raises(RuntimeError):
+        runner.load_guesses(queries)
+    assert [json.loads(r)["text"] for r in runner.GUESSES.read_text().splitlines()] == [DESCRIPTION]
+    monkeypatch.setattr(llm, "complete", answers)
+    runner.load_guesses(queries)
+    assert fake_llm.asked == [DESCRIPTION, second]
+
+
+def test_dev2_run_never_asks_the_llm(conn, tmp_path, monkeypatch, fake_llm):
+    add_issue(conn, 1, "tokenizer crash")
+    embed_missing(conn)
+    (tmp_path / "dev2.jsonl").write_text(json.dumps({"qid": 1, "query": "tokenizer crash", "relevant": [1]}) + "\n")
+    monkeypatch.setenv("PGDATABASE", "issues_test")
+    monkeypatch.setitem(runner.SETS, "dev2", tmp_path / "dev2.jsonl")
+    monkeypatch.setitem(runner.CORPUS, "dev2", 1)
+    monkeypatch.setattr(runner, "RUNS", tmp_path)
+    monkeypatch.setattr(runner, "GUESSES", tmp_path / "guesses.jsonl")  # a failure mustn't write to the committed file
+    monkeypatch.setattr(reranker, "saved", None)  # main() turns reuse on; this turns it off again after the test
+    monkeypatch.setattr("sys.argv", ["eval_retrieval", "--set", "dev2", "--name", "t"])
+    runner.main()
+    assert fake_llm.asked == []
+    assert list(json.loads((tmp_path / "dev2-t.json").read_text())["results"]) == ["keyword", "vector", "hybrid"]

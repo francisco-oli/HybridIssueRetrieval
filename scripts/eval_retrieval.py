@@ -2,9 +2,10 @@
 
 Run from the project folder, with the database up (and GEMINI_API_KEY in .env while guesses are missing):
     set -a && . ./.env && set +a
-    .venv/bin/python -m scripts.eval_retrieval --name my-change --against v1          # dev set: every experiment
-    .venv/bin/python -m scripts.eval_retrieval --set test --name v1.1 --against v1    # test set: final report only
-    .venv/bin/python -m scripts.eval_retrieval --set styles-dev --name my-change --against v1.1-sets2  # line, traceback, description
+    .venv/bin/python -m scripts.eval_retrieval --set dev2 --name my-change --against v2.1         # quick check, no reranker
+    .venv/bin/python -m scripts.eval_retrieval --set styles-dev2 --name my-change --against v2.1  # judges every experiment
+    .venv/bin/python -m scripts.eval_retrieval --set styles-test2 --name NAME --against v2.1      # final reports only
+The first sets (dev, test, styles-dev, styles-test) belong to a smaller corpus: put PGDATABASE=issues_3shards in front.
 """
 import argparse
 import json
@@ -18,13 +19,18 @@ import psycopg
 from google.genai import errors
 
 from engine import llm, rewrite
+from engine import rerank as reranker
 from engine.embed import MODEL_NAME, embed_query
 from engine.errors import error_lines
-from engine.evaluation import evaluate, evaluate_styles, mask_error_line, paired_delta, style_delta
-from engine.rerank import rerank
+from engine.evaluation import (ISSUES_V1, ISSUES_V2, evaluate, evaluate_styles, mask_error_line, paired_delta,
+                               style_delta)
 
 SETS = {"dev": Path("eval/dev.jsonl"), "test": Path("eval/queries.jsonl"),
-        "styles-dev": Path("eval/styles-dev.jsonl"), "styles-test": Path("eval/styles-test.jsonl")}
+        "styles-dev": Path("eval/styles-dev.jsonl"), "styles-test": Path("eval/styles-test.jsonl"),
+        "dev2": Path("eval/dev2.jsonl"), "styles-dev2": Path("eval/styles-dev2.jsonl"),
+        "styles-test2": Path("eval/styles-test2.jsonl")}
+# How many issues each set's corpus holds: on another corpus, its answer lists are wrong.
+CORPUS = {name: ISSUES_V2 if name.endswith("2") else ISSUES_V1 for name in SETS}
 RUNS = Path("eval/runs")
 # The LLM's guess for each line-less query text, committed: reruns cost nothing, and anyone can re-score without a key.
 GUESSES = Path("eval/rewrites") / f"{llm.MODEL}-{rewrite.PROMPT_ID}.jsonl"
@@ -38,6 +44,19 @@ def interval(ci) -> str:
     return f"[{ci[0]:.3f}, {ci[1]:.3f}]"
 
 
+def ms(value: float | None) -> str:
+    return "-" if value is None else f"{value:.0f}"
+
+
+def check_corpus(conn, set_name: str):
+    """Exits if the database isn't the corpus the set was built on: its scores would be wrong without any sign of it."""
+    issues, expected = conn.execute("SELECT count(*) FROM issues").fetchone()[0], CORPUS[set_name]
+    if issues != expected:
+        database = "issues_3shards" if expected == ISSUES_V1 else "issues"
+        sys.exit(f"the {set_name} set belongs to a corpus of {expected} issues, but this database holds {issues}; "
+                 f"run it with PGDATABASE={database}")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Evaluate retrieval on the dev or test set.")
     parser.add_argument("--set", default="dev", choices=SETS, help="dev for experiments; test only for final reports")
@@ -46,6 +65,7 @@ def main():
     parser.add_argument("--kw-norm", type=int, help="ts_rank_cd normalization flags (default: the SQL default)")
     args = parser.parse_args()
     styles = args.set.startswith("styles")
+    modes = MODES[:3] if args.set == "dev2" else MODES  # a quick check: no reranker and no LLM
     queries = [json.loads(line) for line in SETS[args.set].read_text().splitlines()]
     # Load the baseline first, so a typo in --against fails before a minute of searching.
     base = json.loads((RUNS / f"{args.set}-{args.against}.json").read_text())["results"] if args.against else None
@@ -54,11 +74,14 @@ def main():
                                "WHERE e.issue_id IS NULL").fetchone()[0]
         if missing:  # mid re-embed, a run would silently score a half-built index
             sys.exit(f"{missing} issues have no embedding; run scripts.embed_issues first")
+        check_corpus(conn, args.set)
         embed_query("warm up")  # load the models now, so the first query's latency doesn't include them
-        rerank("warm up", ["warm up"])
-        guesses = load_guesses(queries)  # before timing: rewrite's search latency then excludes the LLM call
-        results = (evaluate_styles(conn, queries, K, args.kw_norm, MODES) if styles
-                   else {mode: evaluate(conn, queries, mode, K, args.kw_norm) for mode in MODES})
+        reranker.rerank("warm up", ["warm up"])
+        reranker.saved = {}  # many styles search by the same text; equal input gives equal output, so scores can't change
+        # Before timing, so that rewrite's search latency excludes the LLM call.
+        guesses = load_guesses(queries) if "rewrite" in modes else None
+        results = (evaluate_styles(conn, queries, K, args.kw_norm, modes) if styles
+                   else {mode: evaluate(conn, queries, mode, K, args.kw_norm) for mode in modes})
     RUNS.mkdir(exist_ok=True)
     (RUNS / f"{args.set}-{args.name}.json").write_text(json.dumps(
         {"name": args.name, "set": args.set, "created": date.today().isoformat(), "model": MODEL_NAME,
@@ -66,16 +89,17 @@ def main():
          "k": K, "kw_norm": args.kw_norm, "n_queries": len(queries), "results": results}, indent=1) + "\n")
 
     print(f"{args.set} set, {len(queries)} queries\n")
-    print(f"rewrite: {guesses['asked']} queries without an exception line went to {llm.MODEL}; "
-          f"{guesses['got_line']} got a line back, {guesses['exact_group']} of them mask to the group's line exactly; "
-          f"LLM ms p50/p95 {guesses['llm_ms']}\n")
+    if guesses:
+        print(f"rewrite: {guesses['asked']} queries without an exception line went to {llm.MODEL}; "
+              f"{guesses['got_line']} got a line back, {guesses['exact_group']} of them mask to the group's line exactly; "
+              f"LLM ms p50/p95 {guesses['llm_ms']}\n")
     if styles:
         return print_styles(results, queries, base, f"{args.set}-{args.against}")
     print(f"| mode | recall@{K} [95% CI] | mrr@{K} [95% CI] | p50 ms | p95 ms |\n|---|---|---|---|---|")
     for mode, m in results.items():
         print(f"| {mode} | {m[f'recall@{K}']:.3f} {interval(m[f'recall@{K}_ci'])} "
               f"| {m[f'mrr@{K}']:.3f} {interval(m[f'mrr@{K}_ci'])} "
-              f"| {m['latency_ms']['p50']:.0f} | {m['latency_ms']['p95']:.0f} |")
+              f"| {ms(m['latency_ms']['p50'])} | {ms(m['latency_ms']['p95'])} |")
     if base:
         print(f"\nagainst {args.set}-{args.against}\n")
         # an older run may lack a newer mode
@@ -139,7 +163,7 @@ def print_styles(results: dict, queries: list[dict], base: dict | None, base_nam
             g = m["groups"]
             print(f"| {style} | {mode} | {g['n']} | {m['n']} | {g[f'recall@{K}']:.3f} {interval(g[f'recall@{K}_ci'])} "
                   f"| {g[f'mrr@{K}']:.3f} {interval(g[f'mrr@{K}_ci'])} "
-                  f"| {m['latency_ms']['p50']:.0f} | {m['latency_ms']['p95']:.0f} |")
+                  f"| {ms(m['latency_ms']['p50'])} | {ms(m['latency_ms']['p95'])} |")
     print("\nagainst the line style: per source issue, averaged per group, CIs over groups\n")
     print_style_deltas({s: {m: r["vs_line"] for m, r in by_mode.items() if "vs_line" in r} for s, by_mode in results.items()})
     if base:
