@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from engine.embed import embed_missing
 from engine.evaluation import (build_queries, check_split, description_query, dev_queries, evaluate, evaluate_styles,
@@ -282,8 +284,11 @@ import scripts.build_eval_set as builder
 def test_build_v2_refuses_to_overwrite(tmp_path, monkeypatch):
     frozen = tmp_path / "styles-test2.jsonl"
     frozen.write_text("frozen")
+    monkeypatch.setenv("PGDATABASE", "issues_test")  # so that a broken guard can't reach the real corpus or files
     monkeypatch.setattr(builder, "STYLES_TEST2", frozen)
-    with pytest.raises(SystemExit):
+    for name in ("DEV2", "STYLES_DEV2"):
+        monkeypatch.setattr(builder, name, tmp_path / name)
+    with pytest.raises(SystemExit, match="frozen test set"):
         builder.build_v2()
     assert frozen.read_text() == "frozen"
 
@@ -297,6 +302,20 @@ def test_build_v2_refuses_another_corpus(conn, tmp_path, monkeypatch):
 
 from engine import rerank as reranker
 import scripts.eval_retrieval as runner
+
+def test_a_run_on_the_wrong_corpus_stops_before_scoring(conn, tmp_path, monkeypatch):
+    add_issue(conn, 1, "tokenizer crash")
+    embed_missing(conn)
+    (tmp_path / "dev2.jsonl").write_text(json.dumps({"qid": 1, "query": "tokenizer crash", "relevant": [1]}) + "\n")
+    monkeypatch.setenv("PGDATABASE", "issues_test")
+    monkeypatch.setitem(runner.SETS, "dev2", tmp_path / "dev2.jsonl")
+    monkeypatch.setitem(runner.CORPUS, "dev2", 2)
+    monkeypatch.setattr(runner, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(reranker, "saved", None)
+    monkeypatch.setattr("sys.argv", ["eval_retrieval", "--set", "dev2", "--name", "t"])
+    with pytest.raises(SystemExit, match="corpus of 2 issues"):
+        runner.main()
+    assert not (tmp_path / "runs").exists()
 
 def test_latency_leaves_out_reused_results(conn, monkeypatch):
     add_issue(conn, 1, "RuntimeError: CUDA out of memory when training")
